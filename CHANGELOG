@@ -1,4 +1,74 @@
-#0.0.1 (unveroeffentlicht)
+#0.0.2
+~ Varianten koennen geerbte Artikel-Properties anhand der Item-ID einzeln ueberschreiben; Text- und Zahlenfelder zeigen Vaterwerte als Platzhalter.
+~ Kategorie-Artikeltabelle liest den deutschen Titel aus der neuen Item-/Property-Struktur.
++ Pflichtstatus fuer Pool-Properties bearbeiten und an Kategorien und Artikel vererben; Kategorie-Overrides haben Vorrang.
+~ Kompakte Eintragssymbole in der Artikelmaske; nicht entfernbare Eintraege ohne Loeschsymbol anzeigen.
+~ Artikelmaske beruecksichtigt ItemMin und ItemMax bei Eintragsschaltflaechen und zeigt die Anzahl an.
+~ Eintraege in der Artikelmaske ueber Plus- und Papierkorb-Symbole hinzufuegen und entfernen.
+~ Artikelmaske sortiert Attribute nach vererbtem Kategorie- oder Pool-Sortierwert und deutschem Titel; fehlende Werte stehen zuletzt.
+~ Attributliste sortiert fehlende Sortierwerte nach allen gesetzten Zahlen; 0 bleibt ein eigener Sortierwert.
+~ Attributpflege liest Property-Feldtypen aus dem registrierten Shop-Pattern statt aus einer erneut eingebundenen Datei.
+~ Attributliste nach Sortierwert und deutschem Titel sortieren.
+~ Aktivstatus direkt in der Attributliste bearbeiten; inaktive Poolattribute nicht mehr neu Kategorien zuordnen, bestehende Zuordnungen erhalten.
+~ Bearbeiten- und Loeschen-Aktionen der Attributliste rechtsbuendig ausrichten.
+~ Attributdialog nutzt die gemeinsame input.tpl-Aenderungserkennung statt eigener Feldwertvergleiche.
+~ Attributliste zeigt Bearbeiten und Loeschen als Symbole und fuehrt bestaetigte Listenloeschungen erst beim Speichern aus.
+~ Attributpflege und Artikelmaske auf PROPERTY-Definitionen, ITEM-Werte und Kategorievererbung umgestellt; Attribut-Sets sind dort veraltet.
+! Unsichere SD-Praefix-Erweiterung in der Attributpflege entfernt; dynamische Felder verwenden bei deaktivierter Security vollstaendige D-Pfade.
+~ Kategorieverwaltung im Admin wieder mit regulaerem Seitenaufruf und eigenen Speichern-/Abbrechen-Aktionen.
+! Neue Kategorie-Felder ueber die Formularaktion statt ueber die unveraenderte Browseradresse anfordern.
++ Kategorie-Link laedt die Ansicht per AJAX in den bestehenden Admin-Rahmen; Abbrechen laedt nur den Inhalt neu.
+~ Kategorieverwaltung verwendet die gemeinsame AJAX-Aktionsleiste und aktualisiert nach dem Speichern ihren Vergleichsstand.
+~ Idee fuer ein Artikelfenster aus der Kategorieverwaltung dokumentiert; Template-Aufbau und Berechtigungen bleiben offen.
++ Kategorieverwaltung zeigt alle Hauptartikel und filtert bei Kategorieauswahl nach vorhandener CategoryId.
++ Kategorie-Properties mit lokal ueberschreibbarem und vererbbarem Pflichtstatus anzeigen.
++ Kategorieeinstellungen fuer lokale Attributzuordnungen und vererbten Aktivstatus als Entwurf ergaenzt; Property-Vererbung folgt.
++ Kategoriebaum mit lokalen Entwuerfen fuer Anlegen, Umbenennen, Verschieben, Aktivstatus und Loeschen sowie Shop-Navigation.
++ Kategorieverwaltung vorbereitet: serverseitiger Schutz von main, Hierarchiepruefung und Loeschschutz fuer Artikel.
+~ Kategorie-Migration traegt die Modulversion 0.0.2 nach dem Zeitstempel im Dateinamen.
+~ Kategorie-Migration um down() zum Entfernen der Wurzel main ergaenzt.
++ CATEGORY-Pattern um CData-Untertypen korrigiert; Migration legt die Wurzel main an, sofern sie noch nicht existiert.
+! Variantenbilder im Artikeleditor bearbeitbar; Vaterbilder je nach Enum-Verhalten dynamisch einbinden und pro Variante ausblenden.
+~ Die Bildreihenfolge steht bereits nach dem Sortieren im Hidden-Feld des Artikeleditors.
++ Artikelbilder zeigen lokale Miniaturen vor dem Speichern; neue Bilder sind entfernbar und zusammen mit gespeicherten Bildern sortierbar.
++ Artikelbilder per Drag-and-drop sortieren und aus dem Attribut austragen, ohne die Datei zu loeschen.
++ Artikelattribute vom Typ image oder fileinput speichern Uploads ueber den Shop-Dateidienst und haengen die Datei-IDs als JSON-Liste an.
+~ Core-Mindestversion fuer die benoetigten neuen Funktionen auf 0.0.12 gesetzt.
+~ FieldType-Enums auf die gemeinsamen Eingabetypen aus input.tpl umgestellt, einschliesslich image und fileinput; select uebernimmt die Enum-Auswahl.
+! Artikelmaske reicht die Feldtypen image und fileinput direkt an input.tpl weiter.
+~ Artikelmaske verwendet den urspruenglichen gemeinsamen WYSIWYG aus input.tpl ohne separaten editor-Modus.
++ Artikelbearbeitung verwendet Simple-, Object- und Collection-Wertepfade, Gruppen-Overrides fuer Eingabetyp, Auswahl und Pflichtwerte sowie bearbeitbare Collection-Eintraege mit geprueften Grenzen.
++ Attribut-Pool und Gruppenverwaltung unterstuetzen simple, object und collection mit Feldtyp-Vorauswahl, Gruppen-Overrides, Simple-Sperre und Collection-Grenzen. Artikelbearbeitung und Bestandsdaten bleiben unveraendert.
+! Artikelbearbeitung laedt bei aktiver Feldnamen-Hashung ueber R[Id]; alte Links mit D[_ID] bleiben zum Laden kompatibel.
+~ Artikelbearbeitung als flache Attribut-/Wert-Tabelle auf ITEM/PROPERTY umgestellt. Hotfix: Nur ITEM.D[0] anzeigen, bei Bedarf leer; keine dynamischen Zeilen. Weitere gespeicherte Items bleiben unveraendert.
++ Einfache Attributvererbung in der Artikelmaske: Varianten zeigen Vaterwerte ohne eigene Speicherung voruebergehend nur lesend; eigene Attribute bleiben bearbeitbar und unabhaengig.
+! Vollstaendig registrierte Security-Feldnamen bleiben unveraendert; Artikel-Praefixregistrierung, JavaScript-Namensersetzung und dynamische Vererbungsuebernahme entfernt.
+~ Artikel-Speicheraktion wieder direkt mit set_object($D); zusaetzliche Validierungsschleifen, throw-Pruefungen und eigener ArticleFiles-Upload entfernt. Gemeinsamer WYSIWYG-Eingabetyp bleibt erhalten.
+! Artikelwerte nach dem Speichern ohne gepostete Reste neu laden; alte direkte Attributwerte bleiben unveraendert, keine Altdatenmigration.
+~ Veraltete Type-, I18n- und Enum-Felder auf ATTRIBUTE-Ebene aus der Attributpflege entfernt; Properties bleiben davon unberuehrt.
++ Gruppenspezifische Property-Einstellungen fuer Aktiv, Pflicht und Enum mit Poolwert-Vererbung, Enum-Modi und Ruecksetzen auf Vererbung in der Attribut-Set-Seite ergaenzt; Laufzeitauswertung bleibt ausstehend.
+~ Account-Bearbeitung speichert gepruefte Teilbaeume direkt aus $D, nutzt $F und vereinfacht die Rechnungsadresspruefung; Bestandsabruf nur beim Speichern.
+~ Kundenliste ruft CData nicht mehr in der Pagination-Schleife auf; Seitenkorrektur laedt bei Bedarf einmal nach.
+~ Kundenliste speichert gepruefte Pattern-Teilbaeume direkt aus $D und baut CData-Filter schrittweise in $F auf; Bestandspruefungen bleiben erhalten.
+~ Attributpflege nutzt die zentrale Seitenrechtepruefung statt einer zusaetzlichen UserId-Pruefung.
+~ Seitenindividuellen Security-Token aus der Attributpflege entfernt; Anmeldepruefung bleibt erhalten.
+~ Attributpflege sendet IDs und Loeschungen direkt im Pattern-Datenbaum; Speicheraktion ohne vorherigen Bestandsabruf.
+~ Attribut-Set-Speicherung beendet den Request nach dem Redirect; Neuladen erfolgt im anschliessenden GET.
+~ Attribut-Set-Seite laedt Shop-Einstellungen zusammen mit Sets und Attributen.
+~ Attribut-Set-Formular sendet geaenderte Pattern-Zweige direkt an CData; neue IDs entstehen im lokalen Entwurf.
+~ Attributliste vereinfacht: Formular-Datenbaum direkt mit CData speichern.
+~ Attribut-Set-Seite laedt die Daten direkt in den D-Baum und verwendet gemeinsame Pruefung fuer Set- und Gruppeneingaben.
+~ Attributliste laedt direkt in den D-Datenbaum; PROPERTY-Verarbeitung vereinfacht und Sprach-Enum beim Speichern geschuetzt.
+~ Attributfenster zeigt OK, Abbrechen und Uebernehmen in der Standardreihenfolge.
+~ Attributpflege sendet Pattern-Felder als D[ATTRIBUTE]-Baum; automatisch vergebene Attribut-, PROPERTY-, Set- und Gruppen-IDs verwenden CRC32 aus einem Timestamp.
+~ Attribut- und PROPERTY-IDs bei der Anlage optional selbst vergeben; Eingabefelder im Attributfenster nutzen den gemeinsamen input-Standard.
++ Attribut-Pool mit Suche und verschiebbarem Fenster fuer ATTRIBUTE und PROPERTYs; Uebernehmen speichert ohne Schliessen.
+! Attribut-Set-Seite nach dem Speichern per GET neu laden, damit Aktualisieren keine Speicherung oder Loeschung wiederholt.
+~ Neue Attribut-Sets, Gruppen und Zuordnungen lokal bearbeiten und erst beim Speichern anlegen; Set- und Gruppen-IDs als CRC32 erzeugen.
++ Admin-Seite fuer Attribut-Sets, Gruppen und Pool-Zuordnungen; PROPERTY-Konfiguration bleibt zurueckgestellt.
+~ Artikelbearbeitung wie die Artikelliste vereinfacht: direkte CData-Verarbeitung und schrittweiser Filteraufbau.
+! Artikelanlage nutzt zufällige serverseitige IDs, sichere Formularnamen und standardisierte Aktionsleisten.
+~ Artikelliste vereinfacht: Aktionspruefung und direkte CData-Verarbeitung mit der bestehenden Filterstruktur.
 ~ Adressformulare auf direkte D-Datenpfade und R[Action]=save umgestellt; Aktivstatus per Checkbox, neue Adress-IDs als dezimaler CRC32 aus Millisekunden-Zeitstempel.
 ~ Adresspflege vereinfacht: Pattern-Feldfilterung durch CData, Pflichtfeldhinweise im Formular; bestehende Kontogrenzen und Schutz der Standard-Rechnungsadresse bleiben erhalten.
 + Frontend-Adressverwaltung mit Anlegen, Bearbeiten, Aktivstatus, Standard-Rechnungsadresse und Loeschmarkierung; Zugriff nur bei aktivem Shop-Account und aktiver Mitgliedschaft. Bestelladressen bleiben unveraendert.

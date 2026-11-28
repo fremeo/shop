@@ -1,6 +1,39 @@
 <?php
 return [
-	'ATTRIBUTE_SET' => [
+	'CATEGORY' => [ #Taxonomie der Kategorien, z.B. Produktkategorien
+		'Active' => ['Type' => 'checkbox'],
+		'ParentId' => ['Type' => 'id', 'ForeignKey' => 1], # ID der übergeordneten Kategorie
+		'BreadcrumbIds' => ['Type' => 'text'], # z.B. "Id1|Id2" es wird nicht die eigene ID aufgenommen
+		'D' => [
+			'LANGUAGE' => [
+				'Title' => ['Type' => 'text'],	# z.B. "Kategorie-Titel"
+				'BreadcrumbTitle' => ['Type' => 'text'], # z.b. "ParentTitle1|Unter-KategorieTtiel2" es wird nicht eigener Title aufgenommen
+			],
+			'ATTRIBUTE' => [
+				'Active' => ['Type' => 'checkbox'],
+				'Sort' => ['Type' => 'int'], # Sortierreihenfolge
+				'ItemMin' => ['Type' => 'int'], # Mindestanzahl der Elemente wird vererbt an unter kategorien, wenn gesetzt überschreibt den wert von ober kategorie oder vom Attribute selbst
+				'ItemMax' => ['Type' => 'int'], # Höchstanzahl der Elemente wird vererbt an unter kategorien, wenn gesetzt überschreibt den wert von ober kategorie oder vom Attribute selbst
+				'D' => [
+					'PROPERTY' => [ # nur gültig, wenn StructureType 'object' oder 'collection' ist
+						'Active' => ['Type' => 'checkbox'],
+						'Required' => ['Type' => 'checkbox'],
+						'I18n' => ['Type' => 'checkbox'], # Internationalisierung aktivieren, erbt von Attribute oder von ober Kategorie
+						'FieldType' => ['Type' => 'text', 'enum' => ['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput']],
+						'Enum' => ['Type' => 'json'], # vordefinierte Auswahl möglichkeiten
+						'EnumState' => ['Type' => 'text', 'Enum' => ['prepend', 'append', 'overwrite']], # Optional, nur wenn Enum werte gesetzt sind, muss hier definiert werden, wie sie behandelt werden sollen
+						'D' => [
+							'LANGUAGE' => [
+								'Enum' => ['Type' => 'json'], # Nur bei I18N aktiv, enthält die übersetzten Enum Werte
+							],
+						],
+					],
+				],
+			],
+		],
+	],
+
+	'ATTRIBUTE_SET' => [ # Todo: Veraltet soll nicht mehr genutzt werden. Die Atribute sollen an die Categorien hängen diese wiederum vererben sie an die Artikel.
 		'Active' => ['Type' => 'checkbox'],
 		'D' => [
 			'LANGUAGE' => [
@@ -13,39 +46,57 @@ return [
 					'LANGUAGE' => [
 						'Title' => ['Type' => 'text'],
 					],
-					'ATTRIBUTE' => ['D' => ['PROPERTY' => [
+					'ATTRIBUTE' => [
 						'Active' => ['Type' => 'checkbox'],
-						'Required' => ['Type' => 'checkbox'],
-						'Enum' => ['Type' => 'json'],
-						'EnumState' => ['Type' => 'text', 'Enum' => ['prepend', 'append', 'overwrite']],
-						'D' => ['LANGUAGE' => [
+						'FieldType' => ['Type' => 'text', 'enum' => ['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput']],
+						'StructureType'	=> ['Type' => 'text', 'enum' => ['simple', 'object', 'collection']], # Defines the structure type of the attribute
+						'ItemMin' => ['Type' => 'int'], # nur gültig, wenn StructureType 'collection' ist
+						'ItemMax' => ['Type' => 'int'], # nur gültig, wenn StructureType 'collection' ist
+						#'AssignMode' => ['Type' => 'text', 'Enum' => ['prepend', 'append', 'overwrite']],
+						'D' => [
+						'PROPERTY' => [ # nur gültig, wenn StructureType 'object' oder 'collection' ist
+							'Active' => ['Type' => 'checkbox'],
+							'Required' => ['Type' => 'checkbox'],
+							'FieldType' => ['Type' => 'text', 'enum' => ['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput']],
 							'Enum' => ['Type' => 'json'],
-						]],
+							'EnumState' => ['Type' => 'text', 'Enum' => ['prepend', 'append', 'overwrite']],
+							'D' => [
+								'LANGUAGE' => [
+									'Enum' => ['Type' => 'json'],
+								]
+						],
 					]]],
 				],
 			],
 		],
 	],
+
+
 	'ATTRIBUTE' => [
 		'Active' => ['Type' => 'checkbox'],
 		'Sort' => ['Type' => 'number'],
-		'Type' => ['Type' => 'text'],
-		'I18n' => ['Type' => 'checkbox'],
-		'Enum' => ['Type' => 'json'],
+		'ItemMin' => ['Type' => 'int'], # Mindestanzahl der Elemente wird vererbt an Kategorien
+		'ItemMax' => ['Type' => 'int'], # Höchstanzahl der Elemente wird vererbt an Kategorien
+		#'FieldType' => ['Type' => 'text', 'enum' => ['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput']],
+		#'I18n' => ['Type' => 'checkbox'],
+		#'Enum' => ['Type' => 'json'], # eintrag als JSON-Array
+		#'StructureType'	=> ['Type' => 'text', 'enum' => ['simple', 'object', 'collection']], # Defines the structure type of the attribute
 		'D' => [
-			'PROPERTY' => [
+			'PROPERTY' => [ # Property können Atribute enthalten, müssen aber nicht.
 				'Active' => ['Type' => 'checkbox'],
 				'Sort' => ['Type' => 'number'],
-				'Type' => ['Type' => 'text'],
-				'I18n' => ['Type' => 'checkbox'],
+				'Required' => ['Type' => 'checkbox'],
+				'FieldType' => ['Type' => 'text', 'enum' => ['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput']],
+				'I18n' => ['Type' => 'checkbox'], # Internationalisierung aktivieren vererbt an Kategorien
 				'Enum' => ['Type' => 'json'],
-				'D' => ['LANGUAGE' => [
-					'Title' => ['Type' => 'text'],
-					'Description' => ['Type' => 'text'],
-					'Enum' => ['Type' => 'json'],
+				'D' => [
+					'LANGUAGE' => [ # Property Name z.B: value = 100, einheit = cm
+						'Title' => ['Type' => 'text'],
+						'Description' => ['Type' => 'text'],
+						'Enum' => ['Type' => 'json'],
 				]],
 			],
-			'LANGUAGE' => [
+			'LANGUAGE' => [ # Attribut Name z.b. Breite
 				'Title' => ['Type' => 'text'],
 				'Description' => ['Type' => 'text'],
 				'Enum' => ['Type' => 'json'],
@@ -54,35 +105,56 @@ return [
 	],
 	'ARTICLE' => [
 		'Active' => ['Type' => 'checkbox'],
+		'CategoryId' => ['Type' => 'id'],
+		#'AttributeSetId' => ['Type' => 'id'],
+		#'AttributeGroupId' => ['Type' => 'id'],
 		'ParentId' => ['Type' => 'id', 'ForeignKey' => 1],
+		'VariantImageState' => ['Type' => 'text'],
 		'D' => [
 			'STOCK' => [
 				'Active' => ['Type' => 'checkbox'],
 				'WAREHOUSE' => ['Type' => 'id'],
 				'Stock' => ['Type' => 'number'],
 			],
-			'CUSTOMERGROUP' => [
+			'CUSTOMERGROUP' => [ # Kundenspezifische Eigenschaften, z.b. für Idividuelle Preise wie spezielle Preise pro Kundengruppe
 				'Active' => ['Type' => 'checkbox'],
 				'Value' => ['Type' => 'text'],
 				'D' => ['ATTRIBUTE' => ['D' => ['ITEM' => ['D' => ['PROPERTY' => [
 					'Active' => ['Type' => 'checkbox'],
 					'Value' => ['Type' => 'text'],
+					'D' => [ 'LANGUAGE' => [
+						'Value' => ['Type' => 'text'],
+					]]
 				]]]]]],
 			],
 			'ATTRIBUTE' => [
 				'Active' => ['Type' => 'checkbox'],
-				'Value' => ['Type' => 'text'],
+				#'Value' => ['Type' => 'text'], # Nicht lokalisierter Simple-Wert
 				'D' => [
-					'ITEM' => ['D' => ['PROPERTY' => [
-						'Active' => ['Type' => 'checkbox'],
+					/*'PROPERTY' => [
+						#'Active' => ['Type' => 'checkbox'],
 						'Value' => ['Type' => 'text'],
-						'D' => ['LANGUAGE' => [
-							'Value' => ['Type' => 'text'],
-						]],
-					]]],
-					'LANGUAGE' => [
+						'D' => [
+							'LANGUAGE' => [
+								'Value' => ['Type' => 'text'],
+							]
+						]
+					],*/
+					'ITEM' => [ # Attribute können mehrfach zum Artikel zugewiesen werden, bzw. Property eines Attributs kann mehrfach pro Attribute zugeordnet werden
+						'D' => [
+							'PROPERTY' => [ # Attribute können Property enthalten, müssen aber nicht.
+								#'Active' => ['Type' => 'checkbox'],
+								'Value' => ['Type' => 'text'],
+								'D' => [
+									'LANGUAGE' => [
+										'Value' => ['Type' => 'text'],
+								]
+							],
+						]
+					]],
+					/*'LANGUAGE' => [ # Lokalisierter Simple-Wert
 						'Value' => ['Type' => 'text'],
-					],
+					],*/
 				],
 			],
 		],

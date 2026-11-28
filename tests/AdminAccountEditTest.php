@@ -145,11 +145,29 @@ class AdminAccountEditTest extends TestCase {
 	}
 
 	public function testInvoiceAddressSelectionRejectsInactiveForeignAndMissingAddresses(): void {
-		foreach (['inactive', 'foreign', 'missing', ['invalid']] as $invoiceAddressId) {
+		foreach (['inactive', 'foreign', 'missing', null, '', ['invalid']] as $invoiceAddressId) {
 			$data = $this->page(['company' => ['InvoiceAddressId' => $invoiceAddressId]], 'POST');
 			$this->assertSame('account_edit_error_data', $data['R']['AccountEdit']['Error']);
 			$this->assertFalse($data['R']['AccountEdit']['Saved']);
 			$this->assertSame('office', $data['ACCOUNT']['D']['company']['InvoiceAddressId']);
+		}
+	}
+
+	public function testInvoiceReplacementCannotBeDeletedOrDisabledInTheSameRequest(): void {
+		$updates = ['ACCOUNT' => ['D' => ['company' => [
+			'ADDRESS' => ['D' => ['warehouse' => ['Active' => 1, 'City' => 'Hamburg']]],
+		]]]];
+		$this->C['fremeo/shop']['CData']->set_object($updates);
+		foreach ([['Active' => '0'], ['__DELETE__' => '1']] as $replacement) {
+			$data = $this->page(['company' => [
+				'InvoiceAddressId' => 'warehouse',
+				'ADDRESS' => ['D' => ['office' => ['__DELETE__' => 1], 'warehouse' => $replacement]],
+			]], 'POST');
+			$this->assertSame('account_edit_error_data', $data['R']['AccountEdit']['Error']);
+			$this->assertFalse($data['R']['AccountEdit']['Saved']);
+			$this->assertSame('office', $data['ACCOUNT']['D']['company']['InvoiceAddressId']);
+			$this->assertArrayHasKey('office', $data['ACCOUNT']['D']['company']['ADDRESS']['D']);
+			$this->assertSame(1, (int)$data['ACCOUNT']['D']['company']['ADDRESS']['D']['warehouse']['Active']);
 		}
 	}
 
@@ -234,6 +252,9 @@ class AdminAccountEditTest extends TestCase {
 		]]]];
 		$this->C['fremeo/shop']['CData']->set_object($data);
 		$data = $this->page([], 'POST', '0');
+		$this->assertNull($data['R']['AccountEdit']['Error']);
+		$this->assertFalse($data['R']['AccountEdit']['Saved']);
+		$data = $this->page([0 => ['ADDRESS' => ['D' => [0 => []]], 'USER' => ['D' => [0 => []]]]], 'POST', '0');
 		$this->assertNull($data['R']['AccountEdit']['Error']);
 		$this->assertFalse($data['R']['AccountEdit']['Saved']);
 		$data = $this->page([0 => ['ADDRESS' => ['D' => [0 => ['__DELETE__' => '0']]]]], 'POST', '0');

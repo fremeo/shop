@@ -15,6 +15,170 @@ Ueberholte Aussagen ersetzen und Konzept, Umsetzungsstand sowie ausdruecklich
 zurueckgestellte Funktionen widerspruchsfrei halten. Keine automatische
 Dokumentgenerierung zur Laufzeit.
 
+## Kategorien: Vorbereitungsstand
+
+Das Shop-Pattern definiert `CATEGORY` mit sprachabhaengigen Titeln und
+Attribut-/Property-Unterdaten in der CData-typischen `D`-Ebene. Eine
+Migration legt die Wurzel `main` mit deutschem Titel `Main` und Aktivstatus
+an, sofern diese ID noch nicht existiert; vorhandene Daten bleiben erhalten.
+`down()` entfernt `main` samt ihren Sprach- und Attribut-Unterdaten auch dann,
+wenn `main` vor der Migration bereits bestand. Unterkategorien und Artikel
+werden nicht geloescht und koennen danach auf eine fehlende Wurzel verweisen.
+Die verlinkte Kategorieverwaltung zeigt den gemeinsamen Baum und verwaltet
+Anlage, Umbenennung, Aktivstatus, Verschieben und Loeschen als lokale
+Entwuerfe bis zum Speichern. Neue Kategorien erhalten Timestamp-CRC32-IDs;
+vollstaendige Feldnamen werden serverseitig registriert. Die Seite prueft
+serverseitig den Schutz von `main`, die Elternhierarchie und Artikelreferenzen
+beim Loeschen. Im Einstellungsdialog lassen sich Poolattribute direkt zuordnen
+und direkte Zuordnungen entfernen. Nur aktive Poolattribute stehen fuer neue
+Zuordnungen zur Auswahl; bereits zugeordnete inaktive Attribute bleiben erhalten.
+Geerbte Attribute erscheinen mit Herkunft;
+der lokale Aktivstatus laesst sich ueberschreiben oder auf Vererbung
+zuruecksetzen. Properties zeigen ihren Pflichtstatus aus dem naechsten
+Vorfahren, sonst aus dem Attributpool oder optional, sofern kein Wert gesetzt ist. Ein lokaler Wert
+ueberschreibt ihn und kann zurueckgesetzt werden; andere Property-Felder
+bleiben dabei erhalten. Dialogaenderungen bleiben bis zum Seiten-Speichern
+Entwuerfe. Die Admin-Kategorieverwaltung verwendet wieder ihre eigene
+Speichern-/Abbrechen-Leiste und den regulaeren Seitenaufruf. Auch beim
+Loeschen einer noch nicht gespeicherten Kategorie wird ein registrierter
+Loeschmarker gesendet. Eine Workspace-Fassung wird spaeter geplant.
+Rechts werden beim Laden alle Hauptartikel einschliesslich der
+Artikel ohne Kategorie angezeigt; die Kategorieauswahl filtert auf direkt
+zugeordnete Hauptartikel. Der Titel stammt aus der Property `Title` des
+ersten Items im Attribut `Title` (Sprache DE). „Alle Artikel“ entfernt den Filter. Varianten und
+die Zuordnung von Artikeln in der Kategorieverwaltung bleiben zurueckgestellt.
+Die Artikelmaske wertet Kategorieattribute aus. Standard- und Auswahlwerte der Properties
+sind ebenfalls noch nicht umgesetzt. Die abgestimmte Planung steht in
+[Admin_Kategorie_Plan.md](Admin_Kategorie_Plan.md).
+Die Idee fuer ein Artikelfenster aus der Kategorieverwaltung ist in
+[Konzept_Artikelfenster.md](Konzept_Artikelfenster.md) festgehalten; Aufbau
+und Berechtigungen sind noch zu klaeren.
+
+## Attribute im Admin
+
+Die Seite `admin__attribute.list` pflegt den Attribut-Pool mit Suche und einem
+verschiebbaren Fenster fuer ATTRIBUTE und PROPERTYs. Uebernehmen speichert
+und laesst das Fenster offen; OK speichert und schliesst es nach erfolgreicher
+Speicherung. Abbrechen verwirft nur noch nicht gespeicherte Aenderungen.
+Der Dialog verwendet fuer seine dynamischen Formularfelder die gemeinsame
+`input.tpl`-Aenderungserkennung und uebertraegt geaenderte Pattern-Pfade.
+Die Feldtypen fuer Properties kommen aus dem bereits registrierten Shop-Pattern.
+In der Liste lassen sich Aktivstatus aendern und Loeschungen nach Bestaetigung
+vormerken. Die untere Speichern-Aktion uebernimmt diese Aenderungen; Abbrechen
+verwirft sie.
+Bearbeiten und Loeschen erscheinen als beschriftete Symbolaktionen. Die Liste
+sortiert aufsteigend nach `Sort`; fehlende Sortierwerte stehen nach allen
+gesetzten Zahlen, `0` ist ein eigener Zahlenwert. Bei gleichem oder fehlendem
+Sortierwert entscheidet der deutsche Titel; fehlt dieser, dient die ID als
+Sortierschluessel.
+Attribute enthalten Aktivstatus, Sortierung, optionale Item-Grenzen und
+sprachabhaengige Titel und Beschreibungen. Properties enthalten Feldtyp,
+Internationalisierung, Pflichtstatus, Sortierung, Aktivstatus sowie allgemeine und
+sprachabhaengige Auswahlwerte. Die Strukturtypen `simple`, `object` und
+`collection` werden nicht mehr verwendet.
+Neue Attribut- und PROPERTY-IDs koennen bei der Anlage selbst angegeben werden;
+bleiben sie leer, werden sie im Browser als CRC32 aus einem Timestamp erzeugt.
+Bereits vorhandene IDs sind nicht aenderbar; doppelte IDs werden gegen den
+angezeigten Bestand und lokale Entwuerfe geprueft. Gleichzeitig in anderen
+Sitzungen angelegte IDs sind dabei nicht bekannt.
+Loeschen entfernt das Pool-Objekt, nicht Kategoriezuordnungen oder Artikelwerte.
+Ein Attribut darf ohne PROPERTY bestehen. Die dynamische Attributpflege sendet
+vollstaendige `D[...]`-Pfade und setzt derzeit deaktivierte Feldnamen-Security
+voraus; das Anhaengen von Unterpfaden an einen registrierten SD-Praefix entfaellt.
+`ATTRIBUTE_SET` und die zugehoerige Altverwaltung gelten als veraltet; Daten
+werden weder automatisch migriert noch geloescht.
+
+## Artikelbearbeitung: Items, Properties und Varianten
+
+`admin__article.edit` verwendet `CategoryId`: Zugeordnete Attribute und ihre
+Einstellungen werden vom Pool ueber die Kategorievorfahren bis zur konkreten
+Kategorie vererbt. Naeher gesetzte Werte wie `Active`, `Required`, `I18n`,
+`FieldType` und Item-Grenzen haben Vorrang. Ohne Kategorie zeigt die Maske
+aktive Poolattribute; Varianten ohne eigene Kategorie erben die des Vaters.
+Fuer die Attributreihenfolge gilt der naechste gesetzte `Sort`-Wert der
+Kategoriehierarchie, sonst der Wert aus dem Attributpool. Fehlende Werte
+stehen nach gesetzten Zahlen; bei gleichem oder fehlendem Wert entscheidet
+der deutsche Titel, ersatzweise die ID.
+Auswahlwerte werden pro Kategorieebene gemaess `EnumState` verarbeitet,
+ohne Modus stehen tiefere Werte zuerst. Artikelwerte liegen ausschliesslich
+unter `ATTRIBUTE.D[id].ITEM.D[id].PROPERTY.D[id]`. Ein lokalisierter Wert
+verwendet `LANGUAGE.D[Sprache].Value` je aktiver Sprache, sonst `Value`.
+Eintraege werden ueber Plus- und Papierkorb-Symbole hinzugefuegt und entfernt;
+die Aktionen tragen lokalisierte Beschriftungen fuer Assistenztechnologien.
+Bei Erreichen von `ItemMin` wird Entfernen ausgeblendet. Bei `ItemMin = 1`
+bleibt zudem der erste sichtbare Eintrag geschuetzt. Bei `ItemMax` wird Plus
+ausgeblendet. Daneben zeigt ein Zaehler die aktuelle Anzahl und, falls gesetzt,
+die maximale Anzahl. Nicht gespeicherte Eintraege zaehlen mit, vorgemerkte
+Loeschungen nicht.
+`FieldType` verwendet die gemeinsamen `{input}`-Typen `text`, `number`,
+`select`, `checkbox`, `radio`, `multiselect`, `json`, `textarea`, `wysiwyg`,
+`datetime`, `image` und `fileinput`. Diese Typen werden von der Artikelmaske
+direkt an `{input}` weitergegeben; `select` verwendet optionale Enums.
+`image` und `fileinput` senden Dateien erst beim Speichern im selben
+Multipart-Formular. Der Shop-Dateidienst legt sie im Shop-Datenordner ab
+und registriert sie in `FILE`. Bestaetigte MD5-IDs werden ohne Duplikate
+als JSON-Liste im Attributwert gespeichert. `fileinput` haengt neue IDs an;
+`image` speichert die gemeinsame Reihenfolge neuer und vorhandener Bilder.
+Einzelne gespeicherte IDs werden
+weiterhin gelesen. `image` ist auf Bildendungen beschraenkt; `fileinput`
+verwendet die bestehenden Regeln des Core-Dateidienstes.
+Bei Bildattributen aendern Drag-and-drop und der Papierkorb die Reihenfolge
+bzw. Auswahl der Referenzen. Gespeichert wird erst mit dem Artikel; Dateien
+und `FILE`-Eintraege bleiben auch beim Entfernen der letzten Referenz erhalten.
+Neu ausgewaehlte oder hineingezogene Bilder erscheinen zuvor als lokale,
+blau umrandete Miniaturen. Der Papierkorb nimmt neue Bilder aus der
+Dateiauswahl, bevor etwas hochgeladen wird. Beim Speichern ersetzt der
+Shop die Uploadpositionen der gemischten Liste durch bestaetigte Datei-IDs.
+Das Hidden-Feld `[data-image-ids]` bildet die Auswahl und Reihenfolge bereits
+vor dem Absenden ab: `.value` enthaelt die aktuelle JSON-Liste aus
+Datei-IDs und nullbasierten Positionen in der nativen Dateiliste.
+Die frueheren Werte `selection`,
+`DateTime`, `price` und `measurement` bleiben beim Rendern gespeicherter
+Altdaten kompatibel.
+
+Die flache Tabelle bleibt erhalten. Sie zeigt alle
+gespeicherten Eintraege und bietet Hinzufuegen und Entfernen an. Das
+Speichern prueft bei geaenderten Items die resultierende Anzahl
+sowie Pflichtwerte der bearbeiteten Properties bzw. Eintraege. Leere
+unveraenderte Entwuerfe werden nicht gespeichert. Varianten koennen Werte
+eines Vatereintrags mit derselben Item-ID propertyweise ueberschreiben;
+nicht gesetzte Properties und Sprachen bleiben dynamisch geerbt.
+Text- und Zahlenfelder zeigen den Vaterwert als Platzhalter, Auswahlfelder
+als Hinweis. Die Pflichtpruefung beruecksichtigt diese Vaterwerte.
+Geerbte Mehrfachauswahl- und Datumsfelder bleiben vorerst lesend, da deren
+gemeinsame Eingabe versteckte Werte auch unveraendert absendet. Geerbte
+Dateifelder bleiben wie bisher lesend.
+Bildfelder sind auch bei Varianten bearbeitbar. `append` haengt Vaterbilder
+an, `prepend` stellt sie voran; `overwrite` oder keine Einstellung
+zeigt nur eigene Bilder. Bei `append` und `prepend` kommen neue Vaterbilder
+beim erneuten Laden automatisch hinzu. Der Papierkorb blendet ein Vaterbild
+nur fuer diese Variante aus. Eigene IDs, Ausnahmen und die gespeicherte
+Reihenfolge liegen pro Feldpfad in `ARTICLE.VariantImageState`, ohne eine
+reine Bildbearbeitung in einen Override der geerbten Textwerte umzuwandeln.
+Item-Eintraege selbst bleiben unsortierbar. Das Frontend bleibt unveraendert.
+
+Bei aktiver Feldnamen-Security werden auch neue Item-Zeilen mit
+vollstaendig serverseitig registrierten Namen gerendert. Weitere Entwuerfe
+laedt die Seite ueber dieselbe Adminroute, ohne das Formular abzusenden.
+JavaScript uebernimmt die Namen unveraendert.
+
+Bearbeitungslinks uebergeben die Artikel-ID als `R[Id]`. Alte Links mit
+`D[_ID]` funktionieren weiterhin: Die Maske verwendet nur diese ID aus der
+URL zum Laden, ohne ungehashte Formulardaten zu uebernehmen.
+
+Keine separate Upload-Route und kein neuer Transportzweig: Der Handler
+ordnet Multipart-Felder anhand der vorhandenen Attributdefinitionen und
+vollstaendigen registrierten Pattern-Namen zu. WYSIWYG-Properties verwenden den gemeinsamen
+WYSIWYG aus `input.tpl` mit urspruenglicher Werkzeugleiste, registrierten
+Pattern-Namen, Sandbox und HTML-Quelltextansicht; kein separater Editor-Modus.
+Attribute ohne PROPERTY erhalten keine erfundene Ersatz-Property; ihre
+Definitionen werden separat gepflegt. Type/I18n direkt am alten Attribut
+werden dafuer nicht als Ersatz interpretiert.
+
+Nach erfolgreicher Fachpruefung speichert CData den uebermittelten
+Teilbaum und laedt den Artikelzweig ohne gepostete Reste neu. Werte in
+einem unpassenden Strukturzweig werden nicht umgeschrieben oder migriert.
+
 ## 1. Zustaendigkeiten
 
 - Der Core verwaltet `USER`: eine persoenliche Identitaet mit Anmeldung,
@@ -147,7 +311,9 @@ Bestehende Pattern-Felder werden nicht allein durch dieses Konzept umbenannt.
   Loeschzielen wird der gesamte angefragte Speichervorgang vor dem Schreiben
   abgelehnt und eine Fehlermeldung angezeigt. Keine Neuanlage ueber diese Liste.
   Eingaben werden gemeinsam ueber die erlaubten Feldnamen und strikten
-  0/1-Werte geprueft; bestehende Accounts werden gesammelt geladen.
+  0/1-Werte geprueft; bestehende Accounts werden nur fuer die Existenz- und
+  Bestellpruefung gesammelt geladen. Geaenderte Pattern-Teilbaeume werden
+  anschliessend direkt mit `set_object($D)` gespeichert.
   Die paginierte Anzeige verwendet denselben Ladepfad auch beim Zuruecksetzen
   einer nicht mehr vorhandenen Seite auf die letzte Seite.
 - Leere oder ungueltige Account-IDs sind nicht vorgesehen. Die Liste erlaubt
@@ -201,6 +367,11 @@ gemaess unveraendertem Pattern:
   fremden Accounts, zusaetzlichen Felder oder Loeschung von User-Zuordnungen.
   Bei ungueltigen Eingaben wird die gesamte Aenderung vor dem Schreiben
   abgelehnt und ein Fehler angezeigt. Nach Speichern werden die Daten neu geladen.
+- Geaenderte Pattern-Teilbaeume werden direkt aus `$D` mit `set_object($D)`
+  gespeichert, ohne separaten Formular- oder Update-Baum. Die Bestandsabfrage
+  erfolgt nur beim Speichern fuer Account-Grenzen, vorhandene Unterdaten und
+  Rechnungsadresspruefung. Filter werden schrittweise in `$F` aufgebaut und
+  danach entfernt; CData-Aufrufe stehen ausserhalb von Schleifen.
 - Fehlende oder ungueltige Account-IDs erzeugen eine sichtbare Fehlermeldung
   ohne Speichern-Button. Eine Account-ID `0` bleibt eine gueltige ID.
 - Speichern und Abbrechen stehen in der gemeinsamen unteren Aktionsleiste.
