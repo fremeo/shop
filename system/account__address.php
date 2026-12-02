@@ -1,11 +1,12 @@
 <?php
 
-$addressAccountId = $D['SESSION']['AccountId'] ?? null;
-$addressUserId = $D['SESSION']['UserId'] ?? null;
 $addressPosted = $D['ACCOUNT'] ?? [];
+require __DIR__ . '/account__account.php';
+$addressAccountId = $R['MemoAccount']['AccountId'];
+$addressUserId = $_SESSION['UserId'] ?? null;
 $addressFilter = [];
 $addressUpdate = [];
-$R['AddressPage'] = ['Error' => null, 'Saved' => false];
+$R['AddressPage'] = ['Error' => null, 'Saved' => false, 'AccountId' => $addressAccountId];
 unset($D['ACCOUNT']);
 
 if ((!is_string($addressAccountId) && !is_int($addressAccountId))
@@ -28,7 +29,7 @@ if (empty($D['ACCOUNT']['D'][$addressAccountId]['Active'])
 	return;
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($R['Action'] ?? null) === 'save') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($R['ACTION'] ?? null) === 'save') {
 	$addressAccount = $D['ACCOUNT']['D'][$addressAccountId];
 	$addressInput = $addressPosted['D'][$addressAccountId] ?? [];
 	if ($addressPosted !== [] && (!is_array($addressPosted) || array_diff(array_keys($addressPosted), ['D'])

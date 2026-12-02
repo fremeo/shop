@@ -23,6 +23,7 @@
 	{/capture}
 	<h1 class="h4">{i18n key="attribute_list_title"}</h1>
 	<div id="attributeListError" class="alert alert-danger" role="alert" hidden></div>
+	<div id="attributeTabs" class="nav nav-tabs mb-3" role="tablist" aria-label="{i18n key='attribute_section'}"></div>
 	<label for="attributeSearch" class="form-label">{i18n key="attribute_search"}</label>
 	<div class="mb-3">{input p=['type' => 'search', 'id' => 'attributeSearch', 'name' => 'R[AttributeSearch]']}</div>
 	<form id="attributeListForm">
@@ -40,6 +41,7 @@
 	<template id="attributeInputTextarea">{input p=['type' => 'textarea', 'name' => 'D[ATTRIBUTE][D][template][Description]']}</template>
 	<template id="attributeInputCheckbox">{input p=['type' => 'checkbox', 'name' => 'D[ATTRIBUTE][D][template][Active]', 'value' => 0]}</template>
 	<template id="attributeInputSelect">{input p=['type' => 'select', 'name' => 'D[ATTRIBUTE][D][template][FieldType]', 'option' => $D.R.AttributeFieldTypes|default:[], 'value' => '']}</template>
+	<template id="attributeInputSection">{input p=['type' => 'select', 'name' => 'D[ATTRIBUTE][D][template][Section]', 'option' => $D.R.AttributeSections|default:[], 'value' => '']}</template>
 	{$languages = json_decode($D.SETTING.D['Language'].Value|default:'{}', true)}
 	{if !$languages}{$languages = ['DE' => ['Active' => 1]]}{/if}
 	<script type="application/json" id="attributeData">{json_encode($D.ATTRIBUTE.D|default:[], 15) nofilter}</script>
@@ -50,10 +52,14 @@
 		data-min="{i18n key="attribute_item_min"}" data-max="{i18n key="attribute_item_max"}" data-enum="{i18n key="attribute_set_enum"}"
 		data-edit="{i18n key="attribute_edit"}" data-delete="{i18n key="attribute_delete"}" data-confirm="{i18n key="attribute_delete_confirm"}"
 		data-error="{i18n key="attribute_error"}" data-id-hint="{i18n key="attribute_id_hint"}"></div>
+	<div id="attributeSectionConfig" hidden data-section="{i18n key='attribute_section'}" data-unsorted="{i18n key='attribute_unsorted'}"></div>
 	<script>
 	{literal}
 	(() => {
 		const config = document.getElementById('attributeConfig').dataset;
+		const sectionConfig = document.getElementById('attributeSectionConfig').dataset;
+		const tabs = document.getElementById('attributeTabs');
+		let selectedSection = null;
 		const dialog = document.getElementById('attributeWindow');
 		const fields = document.getElementById('attributeFields');
 		const properties = document.getElementById('propertyFields');
@@ -137,6 +143,7 @@
 				field(parent, config.enum, path + '[Enum]', data.Enum, 'textarea');
 			} else {
 				field(parent, config.min, path + '[ItemMin]', data.ItemMin, 'number');
+				field(parent, sectionConfig.section, path + '[Section]', data.Section, 'section');
 				field(parent, config.max, path + '[ItemMax]', data.ItemMax, 'number');
 			}
 			for (const language of languages) {
@@ -181,6 +188,17 @@
 			dialog.showModal();
 		};
 		const render = () => {
+			const sections = [...new Set(Object.values(attributes).map(data => data.Section || ''))].sort();
+			if (!sections.includes(selectedSection)) selectedSection = sections[0] ?? null;
+			tabs.replaceChildren();
+			for (const section of sections) {
+				const tab = element('button', section || sectionConfig.unsorted, 'nav-link' + (section === selectedSection ? ' active' : ''));
+				tab.type = 'button';
+				tab.setAttribute('role', 'tab');
+				tab.setAttribute('aria-selected', String(section === selectedSection));
+				tab.onclick = () => { selectedSection = section; render(); };
+				tabs.append(tab);
+			}
 			rows.replaceChildren();
 			const query = search.value.toLocaleLowerCase();
 			for (const [id, data] of Object.entries(attributes).sort(([a, first], [b, second]) =>
@@ -191,7 +209,7 @@
 				const titles = Object.values(data.LANGUAGE?.D || {}).map(value => value.Title || '');
 				const row = rows.insertRow();
 				if (deleted.has(id)) row.dataset.deleted = '1';
-				row.hidden = deleted.has(id) || ![id, ...titles].some(value => value.toLocaleLowerCase().includes(query));
+				row.hidden = deleted.has(id) || (data.Section || '') !== selectedSection || ![id, ...titles].some(value => value.toLocaleLowerCase().includes(query));
 				[id, data.LANGUAGE?.D?.DE?.Title || titles[0] || ''].forEach(value => row.insertCell().textContent = value);
 				const activeCell = row.insertCell();
 				let active = activeFields.get(id);

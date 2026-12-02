@@ -31,7 +31,9 @@ class AdminCategoryTest extends TestCase {
 				'other' => ['Active' => 1, 'ParentId' => 'main'],
 			]],
 			'ARTICLE' => ['D' => [
-				'a' => ['Active' => 1, 'CategoryId' => 'sedan', 'ATTRIBUTE' => ['D' => ['Title' => ['ITEM' => ['D' => ['first' => ['PROPERTY' => ['D' => ['Title' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'Limousine <Test>']]]]]]]]]]]]],
+				'a' => ['Active' => 1, 'CategoryId' => 'sedan', 'ATTRIBUTE' => ['D' => [
+					'Title' => ['ITEM' => ['D' => ['first' => ['PROPERTY' => ['D' => ['Title' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'Limousine <Test>']]]]]]]]]],
+				]]],
 				'uncategorized' => ['Active' => 1, 'ATTRIBUTE' => ['D' => ['Title' => ['ITEM' => ['D' => [0 => ['PROPERTY' => ['D' => ['Title' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'Ohne Kategorie']]]]]]]]]]]]],
 				'car' => ['Active' => 1, 'CategoryId' => 'cars'],
 				'variant' => ['Active' => 1, 'ParentId' => 'car', 'CategoryId' => 'sedan'],
@@ -42,6 +44,18 @@ class AdminCategoryTest extends TestCase {
 				],
 				'title' => ['Active' => 1],
 			]],
+		];
+		$data['ARTICLE']['D']['a']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['ean']['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'Ean'], 'Value' => ['Value' => '123456'],
+		];
+		$data['ARTICLE']['D']['a']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['sku']['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'Sku'], 'Value' => ['Value' => 'SKU <123>'],
+		];
+		$data['ARTICLE']['D']['car']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D'][0]['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'Sku'], 'Value' => ['Value' => '0'],
+		];
+		$data['ARTICLE']['D']['uncategorized']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D'][0]['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'Ean'], 'Value' => ['Value' => '987654'],
 		];
 		$db->set_object($data);
 	}
@@ -190,7 +204,10 @@ class AdminCategoryTest extends TestCase {
 		$this->assertSame(['PAGE' => [], 'SETTING' => []], $F);
 		$this->assertSame('Main', $D['CATEGORY']['D']['main']['LANGUAGE']['D']['DE']['Title']);
 		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['CategoryId']);
-		$this->assertSame('Ohne Kategorie', $D['ARTICLE']['D']['uncategorized']['ATTRIBUTE']['D']['Title']['LANGUAGE']['D']['DE']['Value']);
+		$this->assertSame('Ohne Kategorie', $D['ARTICLE']['D']['uncategorized']['ATTRIBUTE']['D']['Title']['ITEM']['D'][0]['PROPERTY']['D']['Title']['LANGUAGE']['D']['DE']['Value']);
+		$this->assertSame('Limousine <Test>', $D['ARTICLE']['D']['a']['ATTRIBUTE']['D']['Title']['ITEM']['D']['first']['PROPERTY']['D']['Title']['LANGUAGE']['D']['DE']['Value']);
+		$this->assertSame('Sku', $D['ARTICLE']['D']['a']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['sku']['PROPERTY']['D']['Type']['Value']);
+		$this->assertSame('SKU <123>', $D['ARTICLE']['D']['a']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['sku']['PROPERTY']['D']['Value']['Value']);
 	}
 
 	public function testRejectedChangesRemainAvailableAsDraft(): void {
@@ -250,7 +267,7 @@ class AdminCategoryTest extends TestCase {
 		$html = $smarty->fetch('extends:' . dirname(__DIR__) . '/system/template/admin__categorie.list.tpl|'
 			. __DIR__ . '/../../core/system/template/include/input.tpl');
 		$this->assertStringContainsString('id="categoryTree"', $html);
-		$this->assertStringContainsString('Number(attributes[id].Active) === 1 && !ids.has(id)', $html);
+		$this->assertStringContainsString("attributes[id].Section === 'ARTICLE' && Number(attributes[id].Active) === 1 && !ids.has(id)", $html);
 		$this->assertStringContainsString("attributes[attributeId]?.PROPERTY?.D?.[propertyId]?.Required ?? '0'", $html);
 		$this->assertStringContainsString('id="categoryForm"', $html);
 		$this->assertStringContainsString('form="categoryForm"', $html);
@@ -268,17 +285,28 @@ class AdminCategoryTest extends TestCase {
 		$document = new \DOMDocument();
 		@$document->loadHTML($html);
 		$xpath = new \DOMXPath($document);
+		$this->assertCount(1, $xpath->query('//*[@id="categoryArticleRows"]/ancestor::table[contains(concat(" ", normalize-space(@class), " "), " table-striped ") and contains(concat(" ", normalize-space(@class), " "), " table-hover ")]'));
+		$this->assertCount(1, $xpath->query('//*[@id="categoryArticleRows"]/ancestor::table[contains(concat(" ", normalize-space(@class), " "), " bg-body ")]/parent::div[contains(concat(" ", normalize-space(@class), " "), " bg-body ")]'));
 		$rows = $xpath->query('//*[@id="categoryArticleRows"]/tr');
 		$this->assertCount(3, $rows);
 		$articles = [];
 		$titles = [];
+		$skus = [];
+		$this->assertSame(['ID', 'Artikelnummer', 'Titel', ''], array_map(
+			static fn ($header) => trim($header->textContent),
+			iterator_to_array($xpath->query('//*[@id="categoryArticleRows"]/ancestor::table/thead/tr/th'))
+		));
 		foreach ($rows as $row) {
 			$articles[trim($row->childNodes->item(1)->textContent)] = $row->getAttribute('data-article-category');
-			$titles[trim($row->childNodes->item(1)->textContent)] = trim($row->childNodes->item(3)->textContent);
+			$skus[trim($row->childNodes->item(1)->textContent)] = trim($row->childNodes->item(3)->textContent);
+			$titles[trim($row->childNodes->item(1)->textContent)] = trim($row->childNodes->item(5)->textContent);
 			$this->assertFalse($row->hasAttribute('hidden'));
+			$this->assertCount(1, $xpath->query('.//a[@aria-label and @title]/i[contains(@class, "fa-pen") and @aria-hidden="true"]', $row));
 		}
 		$this->assertEquals(['a' => 'sedan', 'uncategorized' => '', 'car' => 'cars'], $articles);
+		$this->assertEquals(['a' => 'SKU <123>', 'uncategorized' => '', 'car' => '0'], $skus);
 		$this->assertEquals(['a' => 'Limousine <Test>', 'uncategorized' => 'Ohne Kategorie', 'car' => ''], $titles);
+		$this->assertStringContainsString('SKU &lt;123&gt;', $html);
 		$this->assertStringContainsString('Limousine &lt;Test&gt;', $html);
 		$this->assertCount(0, $xpath->query('//h1'));
 		foreach (['main', '123456'] as $id) {

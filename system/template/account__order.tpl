@@ -1,31 +1,22 @@
-
 {block name="account_body"}
-	<form method="post">
-
-	{foreach from=$D.ACCOUNT.D key="kACC" item="ACC"}
-		<table class="table">
-			<tr>
-				<th>#</th>
-				<th>Datum</th>
-				<th>Bestellnummer</th>
-				<th>Preis</th>
-				<th>Status</th>
-			</tr>
-		{foreach from=$ACC.ORDER.D key="kD" item="D" name="D"}
-			{foreach from=$D.ARTICLE.D key="kD2" item="D2" name="D2"}
-				{$_Sum_Price = $_Sum_Price + ($D2.Price*$D2.Stock)}
-			{/foreach}
-			<tr>
-				<td>{$smarty.foreach.D.iteration}</td>
-				<td>{$D.DateTime|date_format:"%d.%m.%Y %H:%M"}</td>
-				<td><a href="?R[Page]=account__order.details&R[ModuleId]=fremeo/shop&R[OrderId]={$kD}">{$kD}|{$D.Number}</a></td>
-				<td>{$_Sum_Price+0} €</td>
-				<td>Offen</td>
-			</tr>
-		{/foreach}
-		</table>
-		
-		
-	{/foreach}
-	</form>
-	{/block}
+	<h1 class="h3">{i18n key="order_list_title"}</h1>
+	{if $D.R.OrderError|default:''}
+		<div class="alert alert-danger">{i18n key="checkout_account_error"}</div>
+	{else}
+		<div class="table-responsive">
+			<table class="table table-striped align-middle">
+				<thead><tr><th>{i18n key="order_date"}</th><th>{i18n key="order_number"}</th><th class="text-end">{i18n key="checkout_total"}</th><th>{i18n key="order_status"}</th></tr></thead>
+				<tbody>
+					{foreach $D.ACCOUNT.D[$D.R.MemoAccount.AccountId].ORDER.D|default:[] as $orderId => $order}
+						<tr>
+							<td>{if strlen($order.DateTime|default:'') == 14}{$order.DateTime|date_format:"%d.%m.%Y %H:%M"}{else}{date('d.m.Y H:i', (int)($order.DateTime|default:0))}{/if}</td>
+							<td><a href="?R[Page]=account__order.details&amp;R[ModuleId]=fremeo/shop&amp;R[OrderId]={$orderId|escape:'url'}">{$order.Number|default:$orderId|escape}</a></td>
+							<td class="text-end">{number_format($D.R.OrderTotals[$orderId], 2, ',', '.')} €</td>
+							<td>{i18n key="order_open"}</td>
+						</tr>
+					{foreachelse}<tr><td colspan="4">{i18n key="order_empty"}</td></tr>{/foreach}
+				</tbody>
+			</table>
+		</div>
+	{/if}
+{/block}

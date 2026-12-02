@@ -14,10 +14,10 @@
 	{/if}
 	{if $D.ACCOUNT.D|default:[]}
 		<form method="post" id="accountListForm">
-			<input type="hidden" name="{$D.C.Security->registerSecurityD('D[ACTION]')|escape}" value="save">
+			<input type="hidden" name="R[ACTION]" value="save">
 			<div class="table-responsive">
 				<table class="table table-striped table-hover align-middle">
-					<thead class="table-light">
+					<thead>
 						<tr>
 							<th scope="col">{i18n key="account_list_id"}</th>
 							<th scope="col">{i18n key="account_list_number"}</th>
@@ -45,13 +45,15 @@
 									{/if}
 								</td>
 								<td class="text-break">
-									{foreach $account.ADDRESS.D|default:[] as $address}
-										<div class="mb-1">
-											<div>{$address.FName|default:''|escape} {$address.LName|default:''|escape}</div>
-											<div>{$address.Street|default:''|escape} {$address.HNumber|default:''|escape}</div>
-											<div>{$address.Postcode|default:''|escape} {$address.City|default:''|escape} {$address.CountryId|default:''|escape}</div>
-											{if $address.Mail|default:''}<div>{$address.Mail|escape}</div>{/if}
-											{if $address.Phone|default:''}<div>{$address.Phone|escape}</div>{/if}
+									{foreach $account.ADDRESS.D|default:[] as $addressId => $address}
+										<div class="{if !$address@first}border-top pt-2 mt-2{/if}">
+											<div class="d-flex flex-wrap gap-2 align-items-center">
+												<span>{$address.FName|default:''|escape} {$address.LName|default:''|escape}</span>
+												{if (string)($account.InvoiceAddressId|default:'') === (string)$addressId}<span class="badge text-bg-primary">{i18n key="account_list_invoice"}</span>{/if}
+												{if !$address.Active|default:0}<span class="badge text-bg-secondary">{i18n key="account_list_address_inactive"}</span>{/if}
+											</div>
+											<div class="text-body-secondary">{$address.Street|default:''|escape} {$address.HNumber|default:''|escape}, {$address.Postcode|default:''|escape} {$address.City|default:''|escape} {$address.CountryId|default:''|escape}</div>
+											{if $address.Mail|default:'' || $address.Phone|default:''}<div class="d-flex flex-wrap column-gap-3 text-body-secondary"><span>{$address.Mail|default:''|escape}</span><span>{$address.Phone|default:''|escape}</span></div>{/if}
 										</div>
 									{/foreach}
 								</td>

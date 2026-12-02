@@ -77,7 +77,7 @@ class AdminAttributeListTest extends TestCase {
 		$file = $tmp . '/data.db';
 		try {
 			$this->save($file, ['id' => 'size', 'data' => [
-				'Active' => 1,
+				'Active' => 1, 'Section' => 'ARTICLE',
 				'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Größe']]],
 				'PROPERTY' => ['D' => ['value' => ['FieldType' => 'text']]],
 			]]);
@@ -86,7 +86,12 @@ class AdminAttributeListTest extends TestCase {
 				$this->assertSame($active, (string)$result['attributes']['size']['Active']);
 				$this->assertSame('Größe', $result['attributes']['size']['LANGUAGE']['D']['DE']['Title']);
 				$this->assertSame('text', $result['attributes']['size']['PROPERTY']['D']['value']['FieldType']);
+				$this->assertSame('ARTICLE', $result['attributes']['size']['Section']);
 			}
+			$result = $this->save($file, ['id' => 'size', 'data' => ['Section' => 'SHIPPING']]);
+			$this->assertSame('SHIPPING', $result['attributes']['size']['Section']);
+			$result = $this->save($file, ['id' => 'size', 'data' => ['Section' => '']]);
+			$this->assertArrayNotHasKey('Section', $result['attributes']['size']);
 		} finally {
 			gc_collect_cycles();
 			(new Filesystem())->remove($tmp);
@@ -233,6 +238,7 @@ class AdminAttributeListTest extends TestCase {
 			$R = [];
 			include __DIR__ . '/../system/admin__attribute.list.php';
 			$this->assertSame('registered-type', $D['R']['AttributeFieldTypes'][0]);
+			$this->assertSame(['ARTICLE', 'SHIPPING', 'PAYMENT', 'SUPPLIER'], $D['R']['AttributeSections']);
 			$this->assertSame('Länge', $D['ATTRIBUTE']['D']['length']['LANGUAGE']['D']['DE']['Title']);
 			$this->assertArrayHasKey('injected', $D['ATTRIBUTE']['D']);
 			$this->assertSame(['keep' => 1], $D['OTHER']);
@@ -259,7 +265,7 @@ class AdminAttributeListTest extends TestCase {
 		$C->set('CData', $db, 'fremeo/core');
 		$pattern = (require __DIR__ . '/../system/default/default.pattern.php')['ATTRIBUTE'];
 		$this->assertSame(['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput'], $pattern['D']['PROPERTY']['FieldType']['enum']);
-		$D = ['C' => $C, 'R' => ['AttributeFieldTypes' => $pattern['D']['PROPERTY']['FieldType']['enum']],
+		$D = ['C' => $C, 'R' => ['AttributeFieldTypes' => $pattern['D']['PROPERTY']['FieldType']['enum'], 'AttributeSections' => $pattern['Section']['enum']],
 			'ATTRIBUTE' => ['D' => ['size' => ['LANGUAGE' => ['D' => ['DE' => ['Title' => '</script><b>']]]]]],
 			'MODULE' => ['D' => ['fremeo/core' => ['Active' => 1, 'INFO' => [
 				'Type' => 'core', 'ModulDir' => realpath(__DIR__ . '/../../core'), 'DataDir' => $tmp,
@@ -285,6 +291,11 @@ class AdminAttributeListTest extends TestCase {
 			$smarty->assign('D', $D);
 			$html = $smarty->fetch('extends:' . dirname(__DIR__) . '/system/template/admin__attribute.list.tpl|' . __DIR__ . '/../../core/system/template/include/input.tpl');
 			$this->assertStringContainsString('id="attributeWindow"', $html);
+			$this->assertStringContainsString('id="attributeTabs"', $html);
+			$this->assertStringContainsString('id="attributeInputSection"', $html);
+			$this->assertStringContainsString('value="ARTICLE"', $html);
+			$this->assertStringContainsString("field(parent, sectionConfig.section, path + '[Section]', data.Section, 'section')", $html);
+			$this->assertStringContainsString("(data.Section || '') !== selectedSection", $html);
 			$this->assertStringContainsString('id="attributeApply"', $html);
 			$this->assertMatchesRegularExpression('/id="attributeSave"[^>]*>\\s*OK\\s*<\\/button>.*id="attributeCancel"[^>]*>.*id="attributeApply"/s', $html);
 			$this->assertStringContainsString('id="attributeInputCheckbox"', $html);

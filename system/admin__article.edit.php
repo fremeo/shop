@@ -27,52 +27,7 @@ $F['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
 $F['CATEGORY']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
 $F['SETTING'] = [];
 
-$articleGroup = static function (array $article, array $categories): ?array {
-	$id = $article['CategoryId'] ?? '';
-	if ($id === '') return null;
-	$chain = [];
-	while ($id !== '' && isset($categories[$id]) && !isset($chain[$id])) {
-		$chain[$id] = $categories[$id];
-		$id = $categories[$id]['ParentId'] ?? '';
-	}
-	$assignments = [];
-	foreach (array_reverse($chain) as $category) {
-		foreach ($category['ATTRIBUTE']['D'] ?? [] as $attributeId => $assignment) {
-			$previous = $assignments[$attributeId] ?? [];
-			$assignments[$attributeId] = array_replace_recursive($previous, $assignment);
-			foreach ($assignment['PROPERTY']['D'] ?? [] as $propertyId => $property) {
-				$layers = $previous['PROPERTY']['D'][$propertyId]['_EnumLayers'] ?? [];
-				$layers[] = $property;
-				$assignments[$attributeId]['PROPERTY']['D'][$propertyId]['_EnumLayers'] = $layers;
-			}
-		}
-	}
-	return $assignments;
-};
-$articleFileIds = static function (string $value): array {
-	$ids = json_decode($value, true);
-	return array_values(array_filter(is_array($ids) && array_is_list($ids) ? $ids : [$value],
-		static fn ($id) => is_string($id) && preg_match('/\A[a-zA-Z0-9_-]+\z/', $id)));
-};
-$at = static function (array $tree, array $path) {
-	foreach ($path as $key) $tree = $tree[$key] ?? [];
-	return $tree;
-};
-$variantImages = static function (array $article, array $parent, array $path, string $mode) use ($at, $articleFileIds): array {
-	$key = implode('][', $path);
-	$state = (json_decode($article['VariantImageState'] ?? '{}', true) ?: [])[$key] ?? [];
-	$own = $state['own'] ?? $articleFileIds((string)($at($article, $path) ?: ''));
-	$parentIds = in_array($mode, ['append', 'prepend'], true)
-		? $articleFileIds((string)($at($parent, $path) ?: '')) : [];
-	$visibleParent = array_diff($parentIds, $state['hidden'] ?? []);
-	$default = $mode === 'prepend' ? [...$visibleParent, ...$own] : [...$own, ...$visibleParent];
-	$order = ($state['mode'] ?? null) === $mode ? $state['order'] ?? [] : [];
-	$ordered = array_intersect($order, $default);
-	$added = array_diff($default, $order);
-	$ids = $mode === 'prepend' ? [...$added, ...$ordered] : [...$ordered, ...$added];
-	return ['key' => $key, 'own' => $own, 'parent' => $parentIds, 'hidden' => $state['hidden'] ?? [],
-		'ids' => array_values(array_unique($ids)), 'mode' => $mode];
-};
+require __DIR__ . '/article_helpers.php';
 
 if (($D['ACTION'] ?? null) === 'save') {
 	$stored = [];

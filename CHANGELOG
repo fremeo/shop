@@ -1,4 +1,42 @@
 #0.0.2
+~ Englische Sprachtexte fuer die Shop-Oberflaeche ergaenzt.
+~ Kontoauswahl ohne feste Template-Routingfelder; unnoetige Composer-Abhaengigkeit von fremeo/frontend entfernt.
+! Produktsuche behaelt die aktuelle SEO-Adresse und entfernt beim Leeren nur den Suchparameter.
++ Produktsuche unter der Navigation der Artikelliste durchsucht deutsche Artikel-Titel und zeigt zu passenden Varianten den Hauptartikel.
+~ Wunschlisten verwenden den in der Kontoübersicht ausgewählten Account ohne eigene Accountauswahl.
++ Admin-Kundenkonto: bestehende Core-Benutzer per Namens-/E-Mail-Suche zur Zuordnung vormerken und gemeinsam speichern; Besitzer in der Mitgliederliste ausblenden.
++ Benutzerseite zeigt nur Zuordnungen des ausgewaehlten Accounts ohne dessen Besitzer; nur der Besitzer kann fremde Mitgliedschaften deaktivieren.
++ Backend-Bestellliste und Bearbeitung mit Trackingnummern, mehreren Lieferungen und separaten Artikelmengen je Paket unter ORDER.DELIVERY.ARTICLE.
++ Checkout bietet rechts Anmeldung oder zweimaliges Passwort fuer Neukunden; Core-Benutzer und Shop-Konto samt Adressen erst beim erfolgreichen Bestellabschluss anlegen.
++ Wunschlistenaktion auf Artikeldetails/Varianten unabhaengig von aktueller Kaufbarkeit; Vaterartikel mit Varianten bleiben ausgeschlossen. Wunschlistentitel verlinken den jeweiligen Artikel.
++ Admin-Accountliste mit themefaehigem Tabellenkopf, kompakteren Adressen, Rechnungsadress-/Inaktiv-Markierung und R[ACTION]-Speicheraktion ueberarbeitet.
++ Account-Adressen als kompakte, responsive Liste mit zweizeiliger Zusammenfassung statt nebeneinanderliegenden Karten dargestellt.
++ Account-Adressseite verwendet den Checkout-Account und zeigt dessen gespeicherte ADDRESS-Eintraege; Standard-Rechnungsadresse dort aenderbar.
++ Checkout speichert Rechnungs-/Lieferadressen im gewaehlten Account, setzt InvoiceAddressId und bietet gespeicherte Adressen zur Auswahl; gueltige Standard-Rechnungsadresse erlaubt den direkten Einstieg in Schritt 2.
++ Warenkorb zeigt die eigene Artikelnummer der gewaehlten Variante in der Spalte Art.Nr. ohne Vaterartikel-Fallback; ungenutzte Auswahlcheckbox samt Spalte entfernt.
++ BoxPacker prueft Package-Masse und -Gewichte fuer passende Ein-Paket-Versandarten im Warenkorb und Checkout; PHP-Mindestversion 8.2.
++ Checkout mit Versandmethoden, Zahlungsarten und Versandkostenposition; Bestellung im ausgewaehlten aktiven Account speichern und in der Kundenuebersicht anzeigen.
+! Gemeinsame Versand-/Zahlungsarten-Templates ueber den Shop-Modulpfad laden, unabhaengig von Smarty-Suchverzeichnissen.
++ Zahlungsarten im Admin mit Sortierung, Mehrsprachigkeit und automatischen PAYMENT-Attributwerten verwalten; Eintragsbedienung mit Versandarten gemeinsam nutzen.
+~ Versandarten zeigen SHIPPING-Attribute automatisch und bearbeiten deren Item-/Property-Werte mit Mehrsprachigkeit und Eintragsgrenzen.
++ Versandarten im Admin anlegen, bearbeiten und loeschen; aktive SHIPPING-Attribute zuordnen und Zuordnungen verwalten.
++ Attributverwaltung mit Section-Tabs und bearbeitbarer Section; Kategorieauswahl bietet nur aktive ARTICLE-Attribute an.
+~ Wunschlistenartikel tabellarisch mit Bild, Artikelnummer, Titel und gewuenschter Menge darstellen; Mengenaktion als Speichern-Symbol.
++ Eigenen Shop-Account bei Bedarf anlegen und den Wunschlisten-Account in der Uebersicht fuer die Session auswaehlen.
++ Wunschlisten je Benutzer mit getrenntem Account-Kontext, Auswahl, Artikelmengen und eigentuemergebundenen Bearbeitungsrechten.
+! Unsicheren globalen addMemo-Speicherpfad entfernt; aktive Shop-Mitgliedschaft bei Wunschlisten pruefen.
+! Checkout-Schritt 1 speichert Rechnungs- und Lieferadresse in der Session und laedt sie bei Rueckkehr erneut.
+~ Mengenfeld und Symbolaktionen fuer Speichern und Entfernen im Warenkorb nebeneinander anordnen.
+~ Warenkorb themefaehig darstellen, aktuelle Bilder und Variantenwerte verwenden und Positionen per Papierkorb oder Menge null entfernen.
+~ Warenkorb-Button im Artikeldetail neben dem Mengenfeld anordnen.
++ Artikeldetail und Session-Warenkorb unterstuetzen Mengenangaben mit internen Bestaenden und Bestellregeln.
+! Variantenwerte mit gleichnamiger Property anzeigen und Variantenkacheln kompakt und einheitlich darstellen.
++ Artikeldetail zeigt aktuelle Artikelwerte und Preise; Variantenwahl beruecksichtigt verfuegbare Kombinationen und vererbte Bilder.
++ Frontend-Artikelliste zeigt allgemeine Normal-, Aktions- und UVP-Preise sowie den niedrigsten Variantenpreis.
++ Kategorie-Artikeltabelle zeigt die Artikelnummer aus dem Identifiers-Eintrag vom Typ Sku zwischen ID und Titel.
+! Hintergrund und Preistext im Aktionsbereich der Frontend-Artikelkarten passen sich dem Theme an.
+! Kategorie-Artikeltabelle und ihr Hintergrundbereich verwenden explizit den Theme-Hintergrund; Artikeltest prueft den aktuellen Item-/Property-Pfad.
+~ Artikeltabelle der Kategorieverwaltung mit themefaehiger Zeilenabsetzung und kompakter Bearbeiten-Aktion.
 ~ Varianten koennen geerbte Artikel-Properties anhand der Item-ID einzeln ueberschreiben; Text- und Zahlenfelder zeigen Vaterwerte als Platzhalter.
 ~ Kategorie-Artikeltabelle liest den deutschen Titel aus der neuen Item-/Property-Struktur.
 + Pflichtstatus fuer Pool-Properties bearbeiten und an Kategorien und Artikel vererben; Kategorie-Overrides haben Vorrang.

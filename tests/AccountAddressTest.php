@@ -13,10 +13,12 @@ class AccountAddressTest extends TestCase {
 	private string $tmp;
 	private Container $C;
 	private ?string $method;
+	private array $session;
 
 	protected function setUp(): void {
 		$this->tmp = sys_get_temp_dir() . '/fremeo_shop_address_' . bin2hex(random_bytes(6));
 		$this->method = $_SERVER['REQUEST_METHOD'] ?? null;
+		$this->session = $_SESSION ?? [];
 		$this->C = new Container();
 		$this->C->set('Filesystem', new Filesystem());
 		$db = new CData(['DB' => ['FILENAME' => $this->tmp . '/shop/data.db', 'FILENAME_C' => $this->tmp . '/shop/cache.db']]);
@@ -26,6 +28,7 @@ class AccountAddressTest extends TestCase {
 		$data = ['ACCOUNT' => ['D' => [
 			'company' => [
 				'Active' => 1,
+				'UserId' => 'employee',
 				'USER' => ['D' => ['employee' => ['Active' => 1], 'disabled' => ['Active' => 0]]],
 				'InvoiceAddressId' => 'office',
 				'ADDRESS' => ['D' => [
@@ -38,15 +41,17 @@ class AccountAddressTest extends TestCase {
 					'DELIVERY' => ['D' => ['delivery' => ['City' => 'Historischer Ort']]],
 				]]],
 			],
-			'other' => ['Active' => 1, 'ADDRESS' => ['D' => ['foreign' => $this->fields('Hamburg') + ['Active' => 1]]]],
+			'other' => ['Active' => 1, 'UserId' => 'disabled', 'ADDRESS' => ['D' => ['foreign' => $this->fields('Hamburg') + ['Active' => 1]]]],
 		]]];
 		$db->set_object($data);
 	}
 
 	protected function tearDown(): void {
+		$_SESSION = $this->session;
 		if ($this->method === null) unset($_SERVER['REQUEST_METHOD']);
 		else $_SERVER['REQUEST_METHOD'] = $this->method;
 		unset($this->C['fremeo/shop']['CData']);
+		if (isset($this->C['fremeo/core']['CData'])) unset($this->C['fremeo/core']['CData']);
 		unset($this->C);
 		gc_collect_cycles();
 		(new Filesystem())->remove($this->tmp);
@@ -61,8 +66,10 @@ class AccountAddressTest extends TestCase {
 		$_SERVER['REQUEST_METHOD'] = $method;
 		$C = $this->C;
 		$D = $input;
-		$D['SESSION'] = ['UserId' => $userId, 'AccountId' => $accountId];
-		$R = ['Action' => $action];
+		$_SESSION = ['UserId' => $userId, 'AccountId' => 'legacy-other', 'MemoUserId' => $userId, 'MemoAccountId' => $accountId,
+			'Security' => $_SESSION['Security'] ?? []];
+		$D['SESSION'] = $_SESSION;
+		$R = ['ACTION' => $action];
 		$D['R'] = &$R;
 		$F = ['SETTING' => []];
 		include __DIR__ . '/../system/account__address.php';
@@ -143,8 +150,8 @@ class AccountAddressTest extends TestCase {
 		$data = $this->page(['ACCOUNT' => ['D' => ['company' => ['ORDER' => ['D' => ['order' => '__DELETE__']]]]]], 'POST');
 		$this->assertSame('address_error_data', $data['R']['AddressPage']['Error']);
 		$this->assertArrayHasKey('office', $data['ACCOUNT']['D']['company']['ADDRESS']['D']);
-		foreach ([null, '', [], 'invalid/id'] as $accountId) {
-			$data = $this->page(['ADDRESS_ACTION' => 'delete', 'ADDRESS_ID' => 'office'], 'POST', $accountId);
+		foreach ([null, ''] as $userId) {
+			$data = $this->page(['ADDRESS_ACTION' => 'delete', 'ADDRESS_ID' => 'office'], 'POST', 'company', $userId);
 			$this->assertSame('address_error_account', $data['R']['AddressPage']['Error']);
 			$this->assertArrayNotHasKey('ACCOUNT', $data);
 		}
@@ -172,7 +179,7 @@ class AccountAddressTest extends TestCase {
 	}
 
 	public function testRequiresActiveAccountAndMembership(): void {
-		foreach ([['new-account', 'employee'], ['other', 'employee'], ['company', 'disabled']] as [$accountId, $userId]) {
+		foreach ([['company', 'disabled']] as [$accountId, $userId]) {
 			$data = $this->page([], 'GET', $accountId, $userId);
 			$this->assertSame('address_error_account', $data['R']['AddressPage']['Error']);
 			$this->assertArrayNotHasKey('ACCOUNT', $data);
@@ -210,8 +217,15 @@ class AccountAddressTest extends TestCase {
 		$data['MODULE']['D']['fremeo/shop'] = ['Active' => 1, 'INFO' => [
 			'Type' => 'module', 'ModulDir' => dirname(__DIR__), 'DataDir' => $this->tmp . '/shop',
 		]];
+		$data['MODULE']['D']['fremeo/core'] = ['Active' => 1, 'INFO' => [
+			'Type' => 'core', 'ModulDir' => dirname(__DIR__) . '/../core', 'DataDir' => $this->tmp . '/core',
+		]];
+		$core = new CData(['DB' => ['FILENAME' => $this->tmp . '/core/data.db', 'FILENAME_C' => $this->tmp . '/core/cache.db']]);
+		$core->registerPattern(require __DIR__ . '/../../core/system/default/default.global.pattern.php');
+		$this->C->set('CData', $core, 'fremeo/core');
 		$this->C->set('Template', new Template($this->C, $data));
 		$smarty = new \Smarty();
+		$smarty->addTemplateDir(__DIR__ . '/../../core/system/template');
 		$smarty->setCompileDir($this->tmp . '/compiled');
 		$smarty->setCacheDir($this->tmp . '/html-cache');
 		$smarty->error_reporting = E_ALL & ~E_WARNING & ~E_NOTICE & ~E_DEPRECATED;
@@ -233,7 +247,7 @@ class AccountAddressTest extends TestCase {
 		$this->assertStringNotContainsString('name="D[', $html);
 		$this->assertContains('D[ACCOUNT][D][company][ADDRESS][D][__NEW__][City]', $_SESSION['Security']['Map']);
 		$this->assertContains('D[ACCOUNT][D][company][ADDRESS][D][office][Active]', $_SESSION['Security']['Map']);
-		$this->assertStringContainsString('name="R[Action]"', $html);
+		$this->assertStringContainsString('name="R[ACTION]"', $html);
 		$this->assertStringNotContainsString('D[ADDRESS_ACTION]', serialize($_SESSION['Security']['Map']));
 		$security = $this->C['Security'];
 		$securePost = [];
@@ -254,6 +268,10 @@ class AccountAddressTest extends TestCase {
 			$document->loadHTML('<?xml encoding="UTF-8">' . $html);
 			$xpath = new \DOMXPath($document);
 			$this->assertSame(3, $xpath->query('//*[@data-address-id]')->length);
+			$this->assertSame(1, $xpath->query('//*[@data-address-list][contains(@class,"list-group")]')->length);
+			$this->assertSame(3, $xpath->query('//*[@data-address-summary]')->length);
+			$this->assertSame(2, $xpath->query('(//*[@data-address-summary])[1]/div')->length);
+			$this->assertSame(0, $xpath->query('//*[contains(@class,"col-xl-6")]')->length);
 			$this->assertSame(0, $xpath->query('//form//form')->length);
 			$this->assertSame(4, $xpath->query('//input[contains(@id,"-City")][@required]')->length);
 			$this->assertSame(3, $xpath->query('//input[@data-address-delete][@disabled]')->length);

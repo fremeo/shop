@@ -45,7 +45,9 @@ Loeschmarker gesendet. Eine Workspace-Fassung wird spaeter geplant.
 Rechts werden beim Laden alle Hauptartikel einschliesslich der
 Artikel ohne Kategorie angezeigt; die Kategorieauswahl filtert auf direkt
 zugeordnete Hauptartikel. Der Titel stammt aus der Property `Title` des
-ersten Items im Attribut `Title` (Sprache DE). „Alle Artikel“ entfernt den Filter. Varianten und
+ersten Items im Attribut `Title` (Sprache DE); die Artikelnummer aus der
+Property `Value` des ersten Items im Attribut `Identifiers`, dessen Property
+`Type` den Wert `Sku` hat. „Alle Artikel“ entfernt den Filter. Varianten und
 die Zuordnung von Artikeln in der Kategorieverwaltung bleiben zurueckgestellt.
 Die Artikelmaske wertet Kategorieattribute aus. Standard- und Auswahlwerte der Properties
 sind ebenfalls noch nicht umgesetzt. Die abgestimmte Planung steht in
@@ -54,10 +56,67 @@ Die Idee fuer ein Artikelfenster aus der Kategorieverwaltung ist in
 [Konzept_Artikelfenster.md](Konzept_Artikelfenster.md) festgehalten; Aufbau
 und Berechtigungen sind noch zu klaeren.
 
+## Versandarten im Admin
+
+`admin__shipping.list` verwaltet alle Versandarten aus `SHIPPING`. Die Liste
+zeigt ID, deutschen Titel, Tracking-URL und bearbeitbaren Aktivstatus.
+Anlage und Bearbeitung erfolgen auf derselben Admin-Seite mit regulaeren
+Seitenaufrufen; neue IDs entstehen aus einem Timestamp per CRC32 mit
+Kollisionspruefung. Die Maske pflegt Aktivstatus, Tracking-URL sowie Titel
+und Beschreibung je aktiver Sprache.
+Alle Poolattribute der Section `SHIPPING` erscheinen automatisch ohne manuelle
+Zuordnung. Werte liegen unter `SHIPPING.D[id].ATTRIBUTE.D[id].ITEM.D[id].PROPERTY.D[id]`,
+mehrsprachige Werte unter `LANGUAGE.D[Sprache].Value`, sonst unter `Value`.
+Die Maske verwendet aktive Properties, deren Feldtypen, Auswahlwerte,
+Beschreibungen und Internationalisierung. Eintraege lassen sich wie in der
+Artikelmaske hinzufuegen und entfernen; ItemMin und ItemMax steuern die
+Schaltflaechen. Weitere Eintraege erhalten serverseitig registrierte vollstaendige
+Feldpfade und Timestamp-CRC32-IDs. Attribute anderer Sections und vorhandene
+Altzuordnungen bleiben gespeichert, werden hier aber nicht bearbeitet.
+Bild- und Datei-Uploads sind nicht eingerichtet und werden als solche angezeigt;
+die vorhandenen SHIPPING-Properties verwenden Text- und Zahlenfelder.
+Versandarten werden nach Bestaetigung zum Loeschen markiert; Eintraege werden
+ebenfalls erst beim Speichern entfernt. Vollstaendige Pattern-Feldnamen
+werden serverseitig registriert; geaenderte Teilbaeume werden direkt gespeichert.
+Abbrechen verwirft ungespeicherte Aenderungen. Versandkostenberechnung und
+Checkout-Anbindung sind nicht Bestandteil dieser Verwaltung.
+
+## Zahlungsarten im Admin
+
+`admin__payment.list` verwaltet `PAYMENT` analog zu Versandarten mit regulaeren
+Admin-Seitenaufrufen. Die Liste zeigt alle Zahlungsarten mit ID, deutschem Titel,
+Sortierung und Aktivstatus, aufsteigend nach Sortierung und ID geladen.
+Die Bearbeitungsmaske pflegt Aktivstatus, ganzzahlige Sortierung sowie Titel
+und Beschreibung je aktiver Sprache. Alle Poolattribute der Section `PAYMENT`
+erscheinen automatisch; aktive Properties verwenden ihre Feldtypen,
+Auswahlwerte, Beschreibungen und Internationalisierung.
+Werte liegen unter `PAYMENT.D[id].ATTRIBUTE.D[id].ITEM.D[id].PROPERTY.D[id]`,
+mehrsprachig unter `LANGUAGE.D[Sprache].Value`, sonst unter `Value`.
+Versand- und Zahlungsarten teilen die Darstellung und Bedienung der Eintraege.
+Die gemeinsamen Includes werden ueber den registrierten Shop-Modulpfad geladen,
+da die Laufzeit nur das Core-Templateverzeichnis als allgemeinen Suchpfad registriert.
+ItemMin und ItemMax steuern Hinzufuegen und Entfernen. Neue Zahlungsarten und
+weitere Eintraege erhalten Timestamp-CRC32-IDs mit Kollisionspruefung;
+vollstaendige Feldpfade werden serverseitig registriert.
+Geaenderte Teilbaeume werden direkt gespeichert; andere Sprachwerte,
+Properties und Sections bleiben erhalten. Bestaetigte Zahlungsartenloeschungen
+und vorgemerkte Eintragsloeschungen erfolgen erst beim Speichern.
+Abbrechen verwirft ungespeicherte Aenderungen.
+Bild-/Datei-Uploads, Zahlungsabwicklung und Checkout-Anbindung sind nicht
+Bestandteil dieser Verwaltung.
+
 ## Attribute im Admin
 
 Die Seite `admin__attribute.list` pflegt den Attribut-Pool mit Suche und einem
-verschiebbaren Fenster fuer ATTRIBUTE und PROPERTYs. Uebernehmen speichert
+Section-Filter ueber Tabs. Nur Sections mit vorhandenen Attributen erscheinen;
+Attribute ohne Section stehen unter `Unsortiert`. Suche und bestehende
+Sortierung gelten innerhalb des gewaehlten Tabs. Im Attributdialog laesst sich
+die Section aus den registrierten Pattern-Enums setzen oder leeren.
+Die Kategorie-Zuordnung bietet nur aktive Poolattribute mit Section `ARTICLE`
+fuer neue Zuordnungen an; vorhandene und geerbte Zuordnungen bleiben erhalten.
+
+Die Seite verwendet ein
+verschiebbares Fenster fuer ATTRIBUTE und PROPERTYs. Uebernehmen speichert
 und laesst das Fenster offen; OK speichert und schliesst es nach erfolgreicher
 Speicherung. Abbrechen verwirft nur noch nicht gespeicherte Aenderungen.
 Der Dialog verwendet fuer seine dynamischen Formularfelder die gemeinsame
@@ -155,7 +214,35 @@ beim erneuten Laden automatisch hinzu. Der Papierkorb blendet ein Vaterbild
 nur fuer diese Variante aus. Eigene IDs, Ausnahmen und die gespeicherte
 Reihenfolge liegen pro Feldpfad in `ARTICLE.VariantImageState`, ohne eine
 reine Bildbearbeitung in einen Override der geerbten Textwerte umzuwandeln.
-Item-Eintraege selbst bleiben unsortierbar. Das Frontend bleibt unveraendert.
+Item-Eintraege selbst bleiben unsortierbar.
+
+Die Frontend-Artikelliste bietet unter der Navigation eine zentrierte
+Produktsuche. Sie durchsucht die deutschen Titel im Attribut
+`Title.ITEM.PROPERTY.Title.LANGUAGE.DE.Value`; Treffer aktiver Varianten
+zeigen ihren aktiven Hauptartikel. Die Suche wird vor der Begrenzung der
+Artikelliste angewendet und bleibt bei Auswahl der Anzeigeanzahl erhalten.
+Die Suche behaelt die aktuelle SEO-Adresse und vorhandene URL-Parameter;
+beim Leeren wird nur der Suchparameter entfernt.
+
+Die Frontend-Artikelliste zeigt allgemeine Euro-Preise aus dem Attribut `Price`:
+Aktionspreis vor Normalpreis, zusaetzlich UVP und bei Aktionen den Normalpreis.
+Preise mit Kundengruppe oder Mindestmenge groesser als eins bleiben unberuecksichtigt;
+fehlende Waehrung gilt vorerst als Euro. Varianten erben Property-Werte anhand
+der Item-ID vom Hauptartikel. Bei Varianten wird der niedrigste effektive
+Variantenpreis angezeigt und bei unterschiedlichen Preisen mit „ab“ versehen;
+UVP und Normalpreis stammen von der Variante mit dem niedrigsten Preis.
+Der Hauptartikelpreis zaehlt nur, wenn keine Varianten vorhanden sind.
+
+Die Artikeldetailseite verwendet dieselbe Preisberechnung. Titel, Beschreibung,
+Artikelnummer und Bilder werden aus der Item-/Property-Struktur gelesen;
+vorhandene alte Attributwerte bleiben lesbar. Variantenbilder beruecksichtigen
+die Kategorieeinstellung und den gespeicherten Bildstatus wie im Artikeleditor.
+Bei mehreren Variantengruppen fuehrt die Auswahl zu einer verfuegbaren
+Kombination und behaelt dabei moeglichst viele bisherige Werte bei. Werte ohne
+aktive Variante mit eigener URL sind deaktiviert. Ohne JavaScript stehen Links
+zu den verfuegbaren Varianten bereit. Variantenwerte werden aus der Property
+`Value` oder einer nach der Attribut-ID benannten Property gelesen; die erste
+Gruppe verwendet kompakte, einheitliche Kacheln mit kleinen Bildern.
 
 Bei aktiver Feldnamen-Security werden auch neue Item-Zeilen mit
 vollstaendig serverseitig registrierten Namen gerendert. Weitere Entwuerfe
@@ -218,10 +305,11 @@ Der Shop prueft die Existenz und den Aktivstatus des referenzierten Core-Users.
 
 ## 3. Berechtigungen und Account-Kontext
 
-Zunaechst duerfen alle aktiv zugeordneten User saemtliche fuer Kunden
-vorgesehenen Funktionen innerhalb des ausgewaehlten Accounts verwenden.
-Es gibt vorerst keine individuellen Mitgliedsrechte, Rollen oder Felder wie
-`ManageUsers`, `EditBasket` oder `PlaceOrder`.
+Aktiv zugeordnete User duerfen die fuer Kunden vorgesehenen Funktionen
+innerhalb des ausgewaehlten Accounts verwenden. Bei Wunschlisten gelten die
+im Abschnitt 5 beschriebenen Bearbeitungsrechte. Weitere individuelle
+Mitgliedsrechte, Rollen oder Felder wie `ManageUsers`, `EditBasket` oder
+`PlaceOrder` sind vorerst nicht vorgesehen.
 
 Das ist keine Freigabe fremder Accounts oder allgemeiner Backend-
 Administratorrechte. Bei jedem geschuetzten Account-Zugriff muessen
@@ -237,13 +325,44 @@ ShopAccountId = ausgewaehltes Shop-Kundenkonto
 ```
 
 Diese Bezeichnungen beschreiben das Ziel, keine bereits erfolgte Umbenennung
-bestehender Session-Felder. Bei mehreren zugeordneten Accounts muss ein Wechsel
-des Account-Kontexts moeglich sein. Account-bezogene Daten duerfen beim Wechsel
-nicht zwischen Firmen vermischt werden.
+bestehender Session-Felder. Beim Aufruf des Account-Bereichs legt der Shop
+einen eigenen Account mit aktiver Mitgliedschaft an, falls fuer den User noch
+kein eigener Account (`ACCOUNT.UserId`) existiert, auch wenn bereits fremde
+Mitgliedschaften bestehen. Der neue Account heisst `Mein Account`; seine
+Timestamp-CRC32-ID wird gegen vorhandene Account-IDs geprueft.
+Ein vorhandener deaktivierter eigener Account oder eine deaktivierte eigene
+Mitgliedschaft wird nicht durch einen neuen Account umgangen.
+
+Fuer Wunschlisten, Checkout und Bestellansichten wird ein separater Account-Kontext in der Session verwendet.
+In `Meine Übersicht` kann der User zwischen aktiven Accounts mit eigener
+aktiver Mitgliedschaft wechseln; inaktive Accounts und Mitgliedschaften
+stehen nicht zur Auswahl. Standard ist der aktive eigene Account. Ist der
+eigene Account nicht verfuegbar, bleiben aktive fremde Mitgliedschaften
+auswaehlbar; bei genau einer wird diese verwendet. Die Auswahl gilt nur fuer
+die laufende Session und aendert nicht die bestehende `AccountId` anderer
+Shop-Funktionen wie die eigenstaendige Adressverwaltung. Checkout und Bestellansichten
+pruefen den ausgewaehlten Account und die aktive Mitgliedschaft bei jedem Aufruf;
+Bestellungen eines anderen Accounts werden nicht geladen.
+Die Kontoauswahl erweitert die Smarty-Bloecke `account_body` und
+`account_navi_left` eines geeigneten Account-Templates. Das Formular sendet
+an die aktuelle Adresse und setzt keine feste Seiten- oder Template-Modul-ID.
+Der Shop deklariert keine Abhaengigkeit von einem bestimmten Template-Modul.
+
+`account/user` verwendet denselben ausgewaehlten Account und zeigt dessen
+Benutzerzuordnungen einschliesslich inaktiver Mitgliedschaften. Der ueber
+`ACCOUNT.UserId` bestimmte Besitzer erscheint nicht in der Liste, auch wenn
+fuer ihn eine technische `ACCOUNT.USER`-Zuordnung existiert. Nur der
+Besitzer darf eine aktive Zuordnung eines anderen Benutzers deaktivieren;
+die Berechtigung und Zugehoerigkeit werden serverseitig bei jedem POST
+geprueft. Deaktiviert wird ausschliesslich `ACCOUNT.USER.Active` dieses
+Accounts, nicht der Core-User oder eine andere Account-Mitgliedschaft.
+Der eigene Besitzerzugang kann auf diesem Weg nicht deaktiviert werden.
 
 Wie neue Mitglieder eingeladen und Zuordnungen bestaetigt werden, ist noch
 festzulegen. Die Kenntnis einer E-Mail-Adresse allein darf keine fremde
 Identitaet uebernehmen oder einen bestehenden User ungeprueft zuordnen.
+Davon getrennt kann die berechtigte Administration bestehende aktive
+Core-User im Kundenkonto explizit auswaehlen und zuordnen.
 
 ## 4. Vorgesehene Pattern-Struktur
 
@@ -299,6 +418,10 @@ Bestehende Pattern-Felder werden nicht allein durch dieses Konzept umbenannt.
   Diese Verschachtelung wurde nach ausdruecklicher Freigabe korrigiert;
   keine neuen Pattern-Felder und keine Bestandsdatenmigration.
 - Aktivierung und Deaktivierung erfolgen ueber den Aktiv-Haken und Speichern.
+  Die Speicheraktion verwendet `R[ACTION]=save`. Der Tabellenkopf folgt dem
+  aktiven Farbschema statt einer fest hellen Darstellung. Adressen werden
+  kompakt mit Anschrift in einer umbrechenden Zeile dargestellt; Standard-
+  Rechnungsadresse und inaktive Adressen sind gekennzeichnet.
   Name, Kundennummer und Unterdaten sind in dieser Liste nur lesbar.
 - Accounts ohne Bestellungen koennen nach Bestaetigung zum Loeschen markiert
   werden. Erst Speichern entfernt Account samt Adressen, Shop-Mitgliedschaften
@@ -353,7 +476,8 @@ gemaess unveraendertem Pattern:
 - Adressen koennen nach Bestaetigung zum Loeschen markiert werden.
   Erst Speichern entfernt die Adresse. Bestelldaten und dort gespeicherte
   historische Adressen bleiben unveraendert.
-- Alle Benutzerzuordnungen werden mit Core-User-ID, Name und E-Mail aufgelistet.
+- Benutzerzuordnungen ausser dem ueber `ACCOUNT.UserId` bestimmten Besitzer
+  werden mit Core-User-ID, Name und E-Mail aufgelistet.
   Ein gesonderter Status zeigt, ob der Core-User aktiv, inaktiv oder nicht
   mehr vorhanden ist. Ausser Name, E-Mail und Aktivstatus werden keine
   Core-User-Attribute, insbesondere keine Passwortfelder, ans Template weitergegeben.
@@ -362,8 +486,14 @@ gemaess unveraendertem Pattern:
   Aktivieren aendert weder den Core-User noch seine Mitgliedschaft in anderen
   Accounts. Eine aktive Zuordnung ersetzt keine erforderliche aktive
   Core-Anmeldung.
-- Speichern erfolgt ausschliesslich per POST. Es werden nur vorhandene
-  Adressen und Zuordnungen dieses Accounts akzeptiert, keine Neuanlage,
+- Bestehende aktive Core-User koennen nach Name oder E-Mail gesucht und per
+  Plus zur Zuordnung vorgemerkt werden. Bereits zugeordnete Benutzer und der
+  Besitzer stehen nicht zur Auswahl. Die vollstaendigen Pattern-Feldnamen
+  werden serverseitig registriert; Vormerken und Entfernen wirken nur im
+  Formular. Erst Speichern legt die aktive Mitgliedschaft an.
+- Speichern erfolgt ausschliesslich per POST. Es werden vorhandene
+  Adressen und Zuordnungen dieses Accounts sowie neue Zuordnungen zu
+  vorhandenen aktiven Core-Usern akzeptiert, keine neuen Adressen,
   fremden Accounts, zusaetzlichen Felder oder Loeschung von User-Zuordnungen.
   Bei ungueltigen Eingaben wird die gesamte Aenderung vor dem Schreiben
   abgelehnt und ein Fehler angezeigt. Nach Speichern werden die Daten neu geladen.
@@ -379,7 +509,7 @@ gemaess unveraendertem Pattern:
   Die Seite verwendet deutsche Modul-Sprachvariablen und bestehende
   `input`-Controls mit registrierten Formularnamen.
 
-Anlegen von Accounts, Adressen oder Benutzerzuordnungen sowie Bearbeiten
+Anlegen von Accounts oder Adressen sowie Bearbeiten
 persoenlicher Core-User-Daten bleiben ausserhalb dieser Seite.
 Individuelle Mitgliedsrechte und Basket werden weiterhin nicht umgesetzt.
 
@@ -392,9 +522,14 @@ spaeteren Umsetzung festgelegt.
 ### Umsetzungsstand: Frontend-Adressverwaltung
 
 - `account__address` verwaltet Adressen des aktiven Shop-Accounts nur fuer
-  angemeldete User mit aktiver Shop-Mitgliedschaft. Fehlende Accounts und
-  Zuordnungen werden nicht automatisch angelegt.
+  angemeldete User mit aktiver Shop-Mitgliedschaft. Die Adressseite nutzt
+  denselben in „Meine Uebersicht“ ausgewaehlten Account wie Checkout und
+  Bestellungen. Ausschliesslich dessen `ACCOUNT.ADDRESS` wird geladen und
+  gelistet, einschliesslich im Checkout gespeicherter Anschriften; keine
+  Bestell-Snapshots oder Benutzeradressen werden als Adressbucheintraege ergaenzt.
 - Adressen koennen angelegt, bearbeitet, aktiviert und deaktiviert werden.
+  Sie erscheinen als Liste ueber die gesamte Breite: Name und Status oben,
+  Anschrift und Kontaktdaten darunter, bei wenig Platz umbrechend.
   Der Aktivstatus wird per Checkbox und Speichern geaendert. Neue Adressen
   erhalten eine kollisionsgepruefte dezimale CRC32-ID aus dem Zeitstempel in
   Millisekunden und sind aktiv; Vorname, Nachname, Strasse, Hausnummer, PLZ, Ort
@@ -408,17 +543,32 @@ spaeteren Umsetzung festgelegt.
 - Loeschen wird nach Bestaetigung vorgemerkt und erst beim Speichern ausgefuehrt.
   Historische Rechnungs- und Lieferadressen bleiben unveraendert.
 - Formulare uebertragen Adress- und Standardwerte direkt im `D`-Datenbaum;
-  `R[Action]=save` kennzeichnet den Speichervorgang.
-- Die Auswahl von Rechnungs- und Lieferadressen bei Bestellungen ist weiterhin
-  nicht Bestandteil dieser Umsetzung.
+  `R[ACTION]=save` kennzeichnet den Speichervorgang. Die Auswahl der
+  Standard-Rechnungsadresse aendert `ACCOUNT.InvoiceAddressId` fuer kuenftige
+  Checkouts; historische Bestellungen bleiben unveraendert.
 
-Jeder User kann eigene benannte Memo-/Wunschlisten innerhalb eines Accounts
-anlegen. `OwnerUserId` kennzeichnet den Ersteller beziehungsweise Eigentuemer;
-dieses Feld fuehrt vorerst keine private Sichtbarkeit oder Bearbeitungssperre
-ein. Gemaess aktuellem Berechtigungsmodell duerfen alle zugeordneten User
-auch diese Listen innerhalb ihres Accounts verwenden und bearbeiten.
-Ein zusaetzliches `Shared`-Feld oder private Listenrechte werden vorerst
-nicht vorgesehen.
+Jeder User kann eigene benannte Wunschlisten innerhalb eines Accounts
+anlegen. `account/memo` verwendet den in `Meine Übersicht` ausgewaehlten
+Account und bietet keine eigene Accountauswahl. Das bestehende Feld
+`MEMO.UserId` kennzeichnet den Eigentuemer.
+Alle aktiven Mitglieder duerfen die Listen ihres Accounts einsehen. Bearbeiten
+und Loeschen duerfen der Eigentuemer sowie der Account-Ersteller
+(`ACCOUNT.UserId`), letzterer auch Listen ohne Eigentuemer und Listen ehemaliger
+Mitglieder. Fuer jede Aktion werden aktiver Account und aktive Mitgliedschaft
+geprueft. Ohne Anmeldung oder aktive Mitgliedschaft wird ein Hinweis angezeigt.
+
+Beim Hinzufuegen aus der Artikelliste wird ohne eigene Liste `Memo1` angelegt,
+bei genau einer eigenen Liste direkt hinzugefuegt und bei mehreren eine Auswahl
+angeboten. Bereits enthaltene Artikel bleiben unveraendert. Listen lassen sich
+anlegen, umbenennen und nach Bestaetigung loeschen; Artikel lassen sich
+entfernen und ihre Mengen bearbeiten.
+Die Artikel erscheinen tabellarisch mit Bild, Artikelnummer, Titel und
+gewuenschter Menge. Artikelwerte stammen aus den Item-/Property-Attributen;
+Varianten beruecksichtigen Vaterwerte und die bestehende Bildvererbung.
+Mengen speichern und Artikel entfernen verwenden beschriftete Symbolaktionen.
+Account- und Listen-IDs in Anfragen
+ersetzen keine Rechtepruefung. Der fruehere ungepruefte globale `addMemo`-
+Speicherpfad ist entfernt.
 
 Listen bleiben an ihren Account gebunden, auch wenn derselbe User fuer
 mehrere Firmen arbeitet. Artikelzuordnungen koennen eine gewuenschte Menge
@@ -427,6 +577,14 @@ kopieren, nicht die Liste loeschen oder dauerhaft live verknuepfen.
 Diese Uebernahme wird jetzt nicht umgesetzt.
 
 ## 6. Bestellungen
+
+Die Kategorieuebersicht bietet keine Wunschlistenaktion an. Auf Artikeldetails
+ist sie fuer angemeldete Benutzer unabhaengig von Bestand, Preis und Bestellregeln sichtbar, bei
+Vaterartikeln mit Varianten also erst auf der ausgewaehlten Variante.
+Beim Hinzufuegen werden aktive Artikel und gegebenenfalls aktive Vaterartikel
+geprueft; Vaterartikel mit Varianten werden abgelehnt. Die bestehende Auswahl
+zwischen eigenen Listen bleibt erhalten. Der Titel jedes Wunschlisteneintrags
+verlinkt die eigene Artikel-/Varianten-URL, ohne URL per Artikel-ID auf die Detailseite.
 
 Eine Bestellung gehoert zum Kundenaccount. `CreatedByUserId` dokumentiert
 zusaetzlich die ausloesende Person, nicht den Kundenaccount.
@@ -437,19 +595,154 @@ gespeichert. Spaetere Aenderungen an Usern, Accounts, Adressen oder Artikeln
 duerfen bestehende Bestellungen nicht nachtraeglich umschreiben.
 Das Entfernen einer Mitgliedschaft entfernt keine Bestellhistorie.
 
-## 7. Ausdruecklich zurueckgestellt
+Die Administration listet unter `admin__order.list` Bestellungen aller
+Shop-Accounts mit Nummer, Datum, Kundenkonto, Bestellwert und Trackingnummern.
+`admin__order.edit` oeffnet eine Bestellung eindeutig ueber AccountId und Id.
+Rechnungsanschrift, Zahlungsart, Bestellnummer sowie Mengen und Preise der
+Bestellpositionen sind dort bearbeitbar. Die vorhandene Admin-Berechtigung
+bleibt erforderlich; diese Seiten verwenden keinen Workspace-AJAX-Ablauf.
+
+Mehrere Pakete/Teillieferungen werden als eigene `ACCOUNT.ORDER.DELIVERY`
+gefuehrt. Jede Lieferung hat eine eigene Anschrift, Versandart und
+TrackingNumber. Weitere Lieferungen uebernehmen die Anschrift und Versandart
+der beim Checkout angelegten Lieferung 0, aber keine Trackingnummer und
+keine bereits zugeordneten Artikelmengen. „Weitere Lieferung anlegen“
+speichert zugleich die bisher vorgenommenen Aenderungen.
+`ORDER.ARTICLE` enthaelt weiterhin die bestellten Positionen;
+`ORDER.DELIVERY.ARTICLE` referenziert dieselbe Positions-ID und speichert
+unter Stock die Menge im jeweiligen Paket. Eine Paketmenge veraendert
+nicht die bestellte Menge oder den Positionspreis. Alle Daten verwenden
+das bereits vorhandene Pattern, ohne Migration oder Core-Aenderung.
+
+## 7. Session-Warenkorb
+
+Artikel und ausgewaehlte Varianten koennen auf der Artikeldetailseite mit
+Mengenangabe in den bestehenden Session-Warenkorb gelegt werden. Er gilt fuer
+Gaeste und angemeldete Benutzer; erneutes Hinzufuegen addiert die Mengen.
+Im Warenkorb kann die Menge angepasst und eine Position per Papierkorb oder
+durch Speichern der Menge null entfernt werden. Die SKU des gewaehlten Artikels
+erscheint in der eigenen Spalte „Art.Nr.“ vor dessen Titel. Sie wird ausschliesslich
+aus dem Artikel im Warenkorb gelesen, ohne Rueckgriff auf die Vaterartikel-SKU;
+fehlt eine eigene SKU, bleibt die Zelle leer. Die ungenutzte Auswahlcheckbox samt Spalte entfaellt.
+Bilder und Variantenwerte
+verwenden die aktuellen Artikelattribute und deren Vererbung. Die Regeln werden serverseitig
+auch fuer die Gesamtmenge der Position geprueft.
+
+Voraussetzung sind ein allgemeiner Preis und mindestens ein `Inventory`-Eintrag
+mit Typ `internal`. Deren Bestaende werden addiert; wenn mindestens einer
+Nachbestellungen erlaubt, begrenzt der Bestand die Menge nicht. `OrderRules`
+begrenzt die Menge pro Position durch Mindest-, Hoechst- und Schrittmenge.
+Varianten erben Artikelwerte anhand der Item-ID. Ein Hauptartikel mit
+Varianten wird nicht selbst in den Warenkorb gelegt.
+
+Checkout-Schritt 1 speichert beim Weitergehen Rechnungsadresse, Lieferadresse
+und deren Auswahl in der Session und laedt sie bei Rueckkehr erneut.
+Beim Weitergehen werden die Anschriften ausserdem als aktive `ACCOUNT.ADDRESS`
+im ausgewaehlten Account angemeldeter Benutzer gespeichert. Identische aktive Anschriften werden
+wiederverwendet; Aenderungen erzeugen eine neue Anschrift, ohne vorhandene
+Adressbucheintraege umzuschreiben. Die Rechnungsadresse wird als
+`ACCOUNT.InvoiceAddressId` hinterlegt. Eine gespeicherte aktive Adresse laesst
+sich in Schritt 1 als Rechnungs- oder Lieferanschrift uebernehmen.
+Der Warenkorb verlinkt direkt Schritt 2, wenn InvoiceAddressId auf eine
+vorhandene aktive Adresse dieses Accounts zeigt. Dabei wird diese Adresse
+in die Session uebernommen und zunaechst auch als Lieferanschrift verwendet.
+Der Rueckweg zu Schritt 1 bleibt verfuegbar. Account-Zugehoerigkeit und aktive
+Mitgliedschaft werden vor jedem Lesen/Speichern geprueft; fremde Address-IDs
+werden nicht angenommen. Adressdaten bleiben auf die bestehenden Patternfelder
+beschraenkt; Company ist weiterhin kein ADDRESS-Feld.
+
+Nicht angemeldete Kunden koennen den Checkout ohne die bisherige
+Anmelde-/Account-Auswahl-Fehlermeldung beginnen. Die rechte Spalte von
+Schritt 1 verwendet den vorhandenen Login-Bereich: Anmeldung ueber den
+Core-Login mit Rueckkehr zur Anschrift oder zweimalige Passworteingabe fuer
+ein neues Kundenkonto. Die E-Mail kommt aus der Rechnungsanschrift; weitere
+Registrierungsfelder sind nicht erforderlich. Native Passwortfelder sind
+dem Adressformular ueber dessen ID zugeordnet, ohne Core-/CData-Erweiterung.
+Der Login bleibt ein separates Formular und erhaelt den Session-Warenkorb.
+
+Bis zum Bestellabschluss bleiben neue Anschriften nur in der Session.
+Ein Passwort wird ausschliesslich mit `PASSWORD_DEFAULT` gehasht in der
+Session hinterlegt, an die aktuelle Bestell-ID gebunden und nicht an das
+Template ausgegeben. Beim Rueckweg zu Schritt 1 duerfen beide Passwortfelder
+leer bleiben, um den vorhandenen Hash beizubehalten. Unterschiedliche
+Passwoerter und eine bereits belegte E-Mail verhindern die Registrierung;
+auch inaktive Core-Benutzer belegen ihre E-Mail. Die E-Mail-Pruefung erfolgt
+ohne Beachtung der Gross-/Kleinschreibung erneut beim Abschluss.
+
+Erst nach erfolgreicher Pruefung von Warenkorb, Preisen, Versand-/Zahlungsart,
+Bestellkontext und rechtlichen Bestaetigungen wird der aktive Core-USER mit
+der normalen Gruppe `user` angelegt und angemeldet. Der bestehende
+Account-Mechanismus erzeugt dessen eigenen Shop-ACCOUNT samt aktiver
+Mitgliedschaft. Rechnungs-/Lieferanschriften und InvoiceAddressId werden
+zusammen mit der Bestellung im Shop gespeichert; Zugangsdaten gehoeren
+ausschliesslich zum Core-USER, nicht zum Shop-Account. Nach Abschluss wird
+der vorgemerkte Registrierungshash aus der Session entfernt. Ein Wechsel zu
+einer anderen Bestellung oder eine Anmeldung verwirft die Vormerkung ebenfalls.
+Ein bereits angemeldeter Benutzer ohne verfuegbaren aktiven Account bleibt
+gesperrt; deaktivierte Accounts/Mitgliedschaften werden nicht umgangen.
+
+Schritt 2 bietet aktive Versand- und Zahlungsarten an und merkt die Auswahl in
+der Session. Jeder `ShippingMethode`-Item ist eine eigene Versandoption;
+`BasisPrice` faellt genau einmal je Bestellung an. Warenkorb, Schritt 2 und
+Bestellabschluss verwenden dieselbe Packpruefung mit `dvdoug/boxpacker` v4
+(PHP mindestens 8.2). Jede Versandoption wird separat geprueft; der gesamte
+Warenkorb muss in genau ein Paket passen. Es werden ausschliesslich Items mit
+`Type=Package` aus `Dimensions` und `Weights` verwendet, mit bestehender
+Variantenvererbung nach Item-ID. `Dimensions.Lenght` (bestehende Schreibweise),
+`Width` und `Height` werden anhand von `Unit` mm/cm/dm/m in mm umgerechnet,
+`Weights.Weight` anhand g/kg in Gramm. Unit-Felder sind Selects, keine Checkboxen.
+Produktmasse (`Product`) sind kein Ersatz fuer fehlende Paketdaten.
+BoxPacker verwendet ganze Millimeter/Gramm; Artikelwerte werden aufgerundet,
+Versandgrenzen abgerundet. Es werden nur positive, gueltige Paketdaten und
+ganze Packstueckmengen verarbeitet; Artikel duerfen frei gedreht werden.
+`MaxLength`, `MaxWidth`, `MaxHeight` gelten vorerst als nutzbare Innenmasse;
+Verpackungsgewicht und Wandstaerke werden nicht zusaetzlich angesetzt.
+`MaxWeight` begrenzt das Gesamtgewicht. Optionales positives `MaxGirth`
+begrenzt die umschliessenden Masse der gefundenen Packung: laengste Seite plus
+zweimal die beiden anderen Seiten. Negative oder ungueltige Versandgrenzen
+werden nicht ignoriert; die betreffende Methode wird nicht angeboten.
+Bei fehlenden Paketdaten oder keiner passenden Option erscheint
+„Versandarten nicht waehlbar“, statt ungepruefte Optionen anzubieten.
+Die Packung ist heuristisch und garantiert keine mathematisch optimale Loesung.
+Es gibt keine Aufteilung in mehrere Pakete und keine Kostenmultiplikation.
+`OrderLimit.MinCart` und `MaxCart` begrenzen den Artikelwert ohne Versand;
+auch sprachabhaengige Property-Werte werden gelesen.
+
+Schritt 3 zeigt Adressen, aktuelle Artikelpreise, Mengen, SKU, Varianten,
+Versandposition und Gesamtsumme. Ohne separate Lieferanschrift wird die
+Rechnungsanschrift verwendet. Beim Abschluss werden Artikelverfuegbarkeit,
+Inventory/OrderRules, Methoden und aktive Account-Mitgliedschaft erneut
+geprueft. Aenderungen an Account, Warenkorb oder geprueften Preisen erfordern
+eine erneute Bestellpruefung. Die bestehenden drei rechtlichen Bestaetigungen
+bleiben erforderlich; ihre bislang nicht konfigurierten Zielseiten bleiben offen.
+Der Abschluss erfolgt per POST; bestehende Bestell-IDs werden nicht ueberschrieben.
+Er speichert eine Momentaufnahme der Artikelpositionen und Anschriften im
+ausgewaehlten Account sowie Versandkosten als zusaetzliche Position mit Menge 1.
+Nach erfolgreichem Speichern wird der Session-Warenkorb entfernt und per Redirect
+auf die Bestaetigung gewechselt. Bestellliste und Details verwenden gespeicherte
+Positionspreise und berechnen Summen je Bestellung einschliesslich Versand.
+Das bestehende ORDER-Pattern enthaelt kein Company-Feld; Firmenname,
+CreatedByUserId und Steueraufteilung sind noch nicht als Bestell-Snapshot umgesetzt.
+Es erfolgt keine E-Mail, Zahlungsausfuehrung oder Bestandsreservierung/-abbuchung.
+In der lokalen Entwicklungsumgebung ist BoxPacker isoliert unter dem Shop-vendor
+installiert, weil die vom Shop benoetigte Core-Version noch nicht veroeffentlicht
+ist. Bei regulaerer Composer-Installation wird der gemeinsame Autoloader
+verwendet; der lokale Shop-Autoloader ist nur bei fehlender Paketklasse notwendig.
+
+## 8. Ausdruecklich zurueckgestellt
 
 - Individuelle User-Rechte und Rollen innerhalb eines Accounts.
-- Private beziehungsweise differenziert freigegebene Merklisten.
-- Basket-Pattern, gemeinsame Warenkoerbe und deren technische Umsetzung.
-- Warenkorb-Synchronisierung, Parallelbearbeitung und Checkout-Anbindung.
+- Private beziehungsweise differenziert freigegebene Sichtbarkeit von Merklisten.
+- Basket-Pattern und gemeinsame Warenkoerbe.
+- Warenkorb-Synchronisierung und Parallelbearbeitung gemeinsamer Warenkoerbe.
+- Zahlungsabwicklung, E-Mail-Versand, Verpackungsgewicht/-innenmasse und Bestandsreservierung.
 
 Der langfristige Wunsch eines gemeinsam befuellten und spaeter gemeinsam
 bestellten Warenkorbs bleibt festgehalten. Dafuer werden jetzt aber keine
 Basket-Felder, Positionsstrukturen oder Sperr-/Versionsmechanismen eingefuehrt.
-Vorhandener Warenkorbcode wird durch diese Dokumentation nicht veraendert.
+Der oben beschriebene Session-Warenkorb ist kein gemeinsamer Account-Warenkorb.
 
-## 8. Spaetere Umsetzung und Pruefung
+## 9. Spaetere Umsetzung und Pruefung
 
 Vor der Implementierung bestehende Account-Verwendungen, Session-Felder
 und Datenbankinhalte pruefen und eine erforderliche Migration gesondert planen.
@@ -461,7 +754,8 @@ Mindestens pruefen:
 - Ein Core-User kann zwei Shop-Accounts ohne zweiten Login verwenden.
 - Mehrere User koennen demselben Account zugeordnet sein.
 - Ein User ohne aktive Zuordnung kann nicht auf einen fremden Account zugreifen.
-- Alle aktiven Mitglieder haben vorerst dieselben Account-Befugnisse.
+- Alle aktiven Mitglieder koennen Merklisten sehen; Eigentum und
+  Account-Ersteller bestimmen deren Bearbeitung.
 - Account-Wechsel trennt Adressen, Merklisten und Bestellungen zuverlaessig.
 - Persoenliche Login-Daten bleiben ausschliesslich im Core.
 - Bestellhistorie bleibt bei Aenderungen an Stammdaten oder Mitgliedschaften erhalten.

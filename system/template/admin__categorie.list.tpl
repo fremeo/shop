@@ -37,11 +37,12 @@
 			<div id="categoryTree"></div>
 		</nav>
 		<div class="col-md-8 col-lg-9" style="min-width:0">
-			<div class="table-responsive">
-				<table class="table table-sm">
+			<div class="table-responsive bg-body">
+				<table class="table table-sm table-striped table-hover align-middle bg-body">
 					<thead>
 						<tr>
 							<th scope="col">{i18n key="category_article_id"}</th>
+							<th scope="col">{i18n key="category_article_sku"}</th>
 							<th scope="col">{i18n key="category_article_title"}</th>
 							<th scope="col"></th>
 						</tr>
@@ -51,8 +52,9 @@
 							{if !isset($article.ParentId) || $article.ParentId === ''}
 							<tr data-article-category="{$article.CategoryId|default:''|escape}">
 								<td>{$articleId|escape}</td>
-								<td>{foreach $article.ATTRIBUTE.D.Title.ITEM.D|default:[] as $item}{$item.PROPERTY.D.Title.LANGUAGE.D.DE.Value|default:''|escape}{break}{/foreach}</td>
-								<td><a href="?R[Page]=admin__article.edit&amp;R[ModuleId]=fremeo/shop&amp;R[Id]={$articleId|escape:'url'}">{i18n key="category_article_edit"}</a></td>
+								<td class="text-break">{foreach $article.ATTRIBUTE.D.Identifiers.ITEM.D|default:[] as $item}{if ($item.PROPERTY.D.Type.Value|default:'') === 'Sku'}{$item.PROPERTY.D.Value.Value|default:''|escape}{break}{/if}{/foreach}</td>
+								<td class="text-break">{foreach $article.ATTRIBUTE.D.Title.ITEM.D|default:[] as $item}{$item.PROPERTY.D.Title.LANGUAGE.D.DE.Value|default:''|escape}{break}{/foreach}</td>
+								<td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="?R[Page]=admin__article.edit&amp;R[ModuleId]=fremeo/shop&amp;R[Id]={$articleId|escape:'url'}" aria-label="{i18n key="category_article_edit"}" title="{i18n key="category_article_edit"}"><i class="fa-solid fa-pen" aria-hidden="true"></i></a></td>
 							</tr>
 							{/if}
 						{/foreach}
@@ -334,7 +336,7 @@
 				attributeRows.append(row);
 			});
 			attributeSelect.replaceChildren();
-			Object.keys(attributes).filter(id => Number(attributes[id].Active) === 1 && !ids.has(id)).sort((a, b) => (attributes[a].LANGUAGE?.D?.DE?.Title || a).localeCompare(attributes[b].LANGUAGE?.D?.DE?.Title || b, 'de')).forEach(id => {
+			Object.keys(attributes).filter(id => attributes[id].Section === 'ARTICLE' && Number(attributes[id].Active) === 1 && !ids.has(id)).sort((a, b) => (attributes[a].LANGUAGE?.D?.DE?.Title || a).localeCompare(attributes[b].LANGUAGE?.D?.DE?.Title || b, 'de')).forEach(id => {
 				attributeSelect.add(new Option(attributes[id].LANGUAGE?.D?.DE?.Title || id, id));
 			});
 			document.getElementById('categoryAttributeAdd').disabled = !attributeSelect.options.length;

@@ -1,5 +1,61 @@
 <?php
 return [
+	'PAYMENT' => [ # Zahlungsarten
+		'Active' => ['Type' => 'checkbox'],
+		'Sort' => ['Type' => 'int'], # Sortierreihenfolge
+		'D' => [
+			'LANGUAGE' => [
+				'Title' => ['Type' => 'text'], # z.B. "PayPal"
+				'Description' => ['Type' => 'text'], # Beschreibung der Zahlungsart
+			],
+			'ATTRIBUTE' => [
+				'Active' => ['Type' => 'checkbox'],
+				'D' => [
+					'ITEM' => [
+						'D' => [
+							'PROPERTY' => [
+								'Value' => ['Type' => 'text'],
+								'D' => [
+									'LANGUAGE' => [
+										'Value' => ['Type' => 'text'],
+									],
+								],
+							],
+						],
+					],
+				],
+			],
+		],
+	],
+
+	'SHIPPING' => [ # Versandarten
+		'Active' => ['Type' => 'checkbox'],
+		'TrackingUrl' => ['Type' => 'text'], # Tracking-URL für den Versanddienstleister z.B. "https://www.dhl.de/de/privatkunden.html?tracking-id={trackingId}"
+		'D' => [
+			'LANGUAGE' => [
+				'Title' => ['Type' => 'text'], # Title z.B: DHL
+				'Description' => ['Type' => 'text'], # Beschreibung z.B: DHL Versanddienstleister
+			],
+			'ATTRIBUTE' => [
+				'Active' => ['Type' => 'checkbox'],
+				'D' => [
+					'ITEM' => [ # Attribute können mehrfach zugewiesen werden, bzw. Property eines Attributs kann mehrfach pro Attribute zugeordnet werden
+						'D' => [
+							'PROPERTY' => [ # Attribute können Property enthalten, müssen aber nicht.
+								'Value' => ['Type' => 'text'],
+								'D' => [
+									'LANGUAGE' => [
+										'Value' => ['Type' => 'text'],
+									],
+								],
+							],
+						],
+					],
+				],
+			],
+		],
+	],
+
 	'CATEGORY' => [ #Taxonomie der Kategorien, z.B. Produktkategorien
 		'Active' => ['Type' => 'checkbox'],
 		'ParentId' => ['Type' => 'id', 'ForeignKey' => 1], # ID der übergeordneten Kategorie
@@ -74,6 +130,8 @@ return [
 
 	'ATTRIBUTE' => [
 		'Active' => ['Type' => 'checkbox'],
+		#Attribute können unter Artikel, Versandarten, Zahlungsarten, Lieferanten vorkommen. Markierung um die Attribute je sektion zu unterscheiden
+		'Section' => ['Type' => 'select', 'enum' => ['ARTICLE', 'SHIPPING', 'PAYMENT', 'SUPPLIER']], # z.B. 'article', 'shipping', 'payment', 'supplier'
 		'Sort' => ['Type' => 'number'],
 		'ItemMin' => ['Type' => 'int'], # Mindestanzahl der Elemente wird vererbt an Kategorien
 		'ItemMax' => ['Type' => 'int'], # Höchstanzahl der Elemente wird vererbt an Kategorien
@@ -159,10 +217,37 @@ return [
 			],
 		],
 	],
+/* # Idee zur Kundengruppen Spezifischen Attribute diese in Kategorien zu gefügt werden und je kategorie verändert werden können. Kunden Gruppen Attribute geten dann als vorrangig
+# Problem, wenn nur bei Preis Attribut nur % Rabatt eingetragen wird, dass die restlichen Propertys nicht entfernt werden. Es soll zwar überschreibend gelten, aber mann soll auch wiederum je Kunden Gruppe die Atributewerte neu konfigurieren zu müssen.
+	'CustomerGroup' => [
+		'Active' => ['Type' => 'checkbox'],
+		'Name' => ['Type' => 'text'],
+		'D' => [
+			'ATTRIBUTE' => [
+				'D' => [
+					'ITEM' => [
+						'D' => [
+							'PROPERTY' => [
+								'Active' => ['Type' => 'checkbox'],
+								'Value' => ['Type' => 'text'],
+								'D' => [
+									'LANGUAGE' => [
+										'Value' => ['Type' => 'text'],
+									]
+								],
+							]
+						]
+					]
+				]
+			]
+		]
+	],
+*/
 	'ACCOUNT' => [
 		'Active' => ['Type' => 'checkbox'],
 		'UserId' => ['Type' => 'id'],	# Master user ID for the account
-		'Name' => ['Type' => 'text'],
+		'CustomerGroupId' => ['Type' => 'id'], # Zuordnung der Kundengruppe
+		'Name'	 => ['Type' => 'text'],
 		'Number' => ['Type' => 'text'],
 		'InvoiceAddressId' => ['Type' => 'id'],
 		'D' => [
@@ -185,6 +270,7 @@ return [
 		'MEMO' => [
 			'Active' => ['Type' => 'checkbox'],
 			'Name' => ['Type' => 'text'],
+			'UserId' => ['Type' => 'id'],
 			'D' => ['ARTICLE' => [
 				'Active' => ['Type' => 'checkbox'],
 				'Quantity' => ['Type' => 'number']

@@ -1,4 +1,35 @@
 {block name="inner_body" prepend}
+	<form method="get" role="search" class="d-flex gap-2 mx-auto mb-4" style="max-width: 32rem;">
+		{if !$D.R.SEO_URL|default:''}
+			<input type="hidden" name="R[Page]" value="frontend__article.list">
+			<input type="hidden" name="R[ModuleId]" value="fremeo/shop">
+		{/if}
+		<label class="visually-hidden" for="article-search">{i18n key="article_list_search"}</label>
+		<input type="search" id="article-search" name="R[ArticleSearch]" value="{$D.R.ArticleSearch|default:''|escape}" placeholder="{i18n key='article_list_search'}" class="form-control">
+		<button class="btn btn-primary flex-shrink-0" type="submit" aria-label="{i18n key='article_list_search_button'}" title="{i18n key='article_list_search_button'}"><i class="fas fa-search" aria-hidden="true"></i></button>
+	</form>
+	<script>
+	{literal}
+	(() => {
+		const input = document.getElementById('article-search');
+		input.form.addEventListener('submit', event => {
+			event.preventDefault();
+			const url = new URL(window.location.href);
+			const query = url.search.slice(1).split('&').filter(part =>
+				part && !new URLSearchParams(part).has('R[ArticleSearch]'));
+			const value = input.value.trim();
+			if (value) query.push('R%5BArticleSearch%5D=' + encodeURIComponent(value));
+			url.search = query.join('&');
+			window.location.assign(url.href);
+		});
+		input.addEventListener('search', () => {
+			if (!input.value.trim() && new URL(window.location.href).searchParams.has('R[ArticleSearch]')) {
+				input.form.requestSubmit();
+			}
+		});
+	})();
+	{/literal}
+	</script>
 	{*
 	<div class="card mb-4 bg-light border-0">
 		<div class="card-body p-9">
@@ -15,6 +46,11 @@
 		</div>
 
 		<form method="post">
+		{if !$D.R.SEO_URL|default:''}
+		<input type="hidden" name="R[Page]" value="frontend__article.list">
+		<input type="hidden" name="R[ModuleId]" value="fremeo/shop">
+		{/if}
+		<input type="hidden" name="R[ArticleSearch]" value="{$D.R.ArticleSearch|default:''|escape}">
 		<div class="d-md-flex justify-content-between align-items-center">
 			<div class="d-flex mt-2 mt-lg-0">
 				<div class="me-2 flex-grow-1">
@@ -42,14 +78,21 @@
 	<div class="row gx-4 gx-lg-5 row-cols-2 row-cols-md-3 row-cols-xl-4 justify-content-center mt-2">
 
 		{foreach from=$D.ARTICLE['ParentId'].D[NULL].ARTICLE.D key="kART" item="ART"}
+		{$articleTitle = $ART.ATTRIBUTE.D['Title'].LANGUAGE.D['DE'].Value|default:''}
+		{foreach $ART.ATTRIBUTE.D['Title'].ITEM.D|default:[] as $titleItem}
+			{if isset($titleItem.PROPERTY.D['Title'].LANGUAGE.D['DE'].Value)}
+				{$articleTitle = $titleItem.PROPERTY.D['Title'].LANGUAGE.D['DE'].Value}
+				{break}
+			{/if}
+		{/foreach}
 		
 		
 		<div class="col p-2">
 			<div class="card h-100">
 				<div class="card-body text-center">
-					<div class="position-absolute top-1 start-1">
-						<span class="badge bg-danger">Sale</span>
-			 		</div>
+					{if $D.R.ArticlePrices[$kART].sale|default:false}<div class="position-absolute top-1 start-1">
+						<span class="badge bg-danger">{i18n key="article_list_sale_badge"}</span>
+					</div>{/if}
 					<a href="{$ART.ATTRIBUTE.D['Url'].LANGUAGE.D['DE'].Value}">
 						{$Pics = json_decode($ART.ATTRIBUTE.D['Image'].Value,true)}
 						{if $Pics[0]}
@@ -61,15 +104,8 @@
 						{/if}
 					</a>
 					<div style="height:50px;overflow:hidden;">
-						{$_ab = false}
-						{$_Price = $ART.CUSTOMERGROUP.D['0'].Price}
 						{foreach from=$D.ARTICLE['ParentId'].D[ $kART ].ARTICLE.D key="kVART" item="VART"}
 							{strip}
-								{if $_Price == 0 || $_Price > $VART.CUSTOMERGROUP.D['0'].Price}
-									{$_Price = $VART.CUSTOMERGROUP.D['0'].Price}
-								{/if}
-								{if $_Price > 0 && $_Price != $VART.CUSTOMERGROUP.D['0'].Price}{$_ab = true}{/if}
-
 							{$sVG = explode('|', $ART.ATTRIBUTE.D['VarianteGroup'].Value)}
 							{$VTitle = ''}
 							{foreach from=$sVG key="kVG" item="VG"}
@@ -93,7 +129,7 @@
 					<div class="text-small mb-1">
 						{*<a href="#!" class="text-decoration-none text-muted"><small>Snack &amp; Munchies</small></a>*}
 					</div>
-					<h2 class="card-title fs-6">{$ART.ATTRIBUTE.D['Title'].LANGUAGE.D['DE'].Value}</h2>
+					<h2 class="card-title fs-6">{$articleTitle|escape}</h2>
 
 					{*<small class="text-warning">★★★★☆</small><span class="text-muted small">4.5(149)</span>*}
 {*
@@ -107,13 +143,16 @@
 
 				</div>
 
-				<div class="card-footer text-muted bg-white border-white">
+				<div class="card-footer text-muted bg-body border-0">
 					<div class="d-flex justify-content-between align-items-center">
 						<div>
-							<span class="text-dark fw-bold">{if $_Price}{if $_ab}ab {/if} {$_Price} €{/if} {*(1,55€/St)*}</span>
+							{if isset($D.R.ArticlePrices[$kART])}
+								{if $D.R.ArticlePrices[$kART].rrp !== null}<div class="small">{i18n key="article_list_rrp"}: {$D.R.ArticlePrices[$kART].rrp|escape} €</div>{/if}
+								{if $D.R.ArticlePrices[$kART].regular !== null}<div class="small">{i18n key="article_list_regular"}: <span class="text-decoration-line-through">{$D.R.ArticlePrices[$kART].regular|escape} €</span></div>{/if}
+								<span class="text-body fw-bold">{if $D.R.ArticlePrices[$kART].sale}{i18n key="article_list_sale"}: {/if}{if $D.R.ArticlePrices[$kART].from}{i18n key="article_list_from"} {/if}{$D.R.ArticlePrices[$kART].current|escape} €</span>
+							{/if}
 						</div>
 						<div>
-						<a class="btn btn-primary btn-sm" href="{$D['SEO_URL']}?R[ACTION]=addMemo&D[ACCOUNT][D][{$D.SESSION.AccountId}][MEMO][D][A][ARTICLE][D][{$kART}][Active]=1">&#128270; in die Wunschliste</a>
 							<a class="btn btn-primary btn-sm" href="{$ART.ATTRIBUTE.D['Url'].LANGUAGE.D['DE'].Value}">&#128270; View</a>
 						</div>
 					</div>

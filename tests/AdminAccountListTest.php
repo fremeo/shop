@@ -27,7 +27,7 @@ class AdminAccountListTest extends TestCase {
 		}
 		$accounts = ['ACCOUNT' => ['D' => [
 			'company' => [
-				'Active' => 1, 'Name' => 'Firma <A>', 'Number' => '100',
+				'Active' => 1, 'Name' => 'Firma <A>', 'Number' => '100', 'InvoiceAddressId' => 'office',
 				'USER' => ['D' => ['employee' => ['Active' => 1]]],
 				'ADDRESS' => ['D' => ['office' => ['Active' => 1, 'FName' => 'Anna', 'LName' => 'Muster', 'City' => 'Berlin', 'Mail' => 'mail@example.test']]],
 				'MEMO' => ['D' => ['list' => ['Active' => 1, 'Name' => 'Liste']]],
@@ -57,8 +57,8 @@ class AdminAccountListTest extends TestCase {
 	private function page(array $posted = [], string $method = 'GET', array $request = []): array {
 		$_SERVER['REQUEST_METHOD'] = $method;
 		$C = $this->C;
-		$D = ['ACTION' => 'save', 'ACCOUNT' => ['D' => $posted]];
-		$R = $request;
+		$D = ['ACCOUNT' => ['D' => $posted]];
+		$R = $request + ['ACTION' => 'save'];
 		$F = ['PAGE' => []];
 		include __DIR__ . '/../system/admin__account.list.php';
 		$this->assertSame(['PAGE' => []], $F);
@@ -188,8 +188,12 @@ class AdminAccountListTest extends TestCase {
 		$data['MODULE']['D']['fremeo/shop'] = ['Active' => 1, 'INFO' => [
 			'Type' => 'module', 'ModulDir' => dirname(__DIR__), 'DataDir' => $this->tmp . '/shop',
 		]];
+		$data['MODULE']['D']['fremeo/core'] = ['Active' => 1, 'INFO' => [
+			'Type' => 'core', 'ModulDir' => dirname(__DIR__) . '/../core', 'DataDir' => $this->tmp . '/core',
+		]];
 		$this->C->set('Template', new Template($this->C, $data));
 		$smarty = new \Smarty();
+		$smarty->addTemplateDir(__DIR__ . '/../../core/system/template');
 		$smarty->setCompileDir($this->tmp . '/compiled');
 		$smarty->setCacheDir($this->tmp . '/html-cache');
 		$smarty->registerPlugin(\Smarty::PLUGIN_MODIFIER, 'strstr', 'strstr');
@@ -220,7 +224,9 @@ class AdminAccountListTest extends TestCase {
 			$this->assertStringNotContainsString('Zum Deaktivieren den Aktiv-Haken', $html);
 			$this->assertStringNotContainsString('Bestandsdaten müssen gesondert geprüft werden', $html);
 			$this->assertContains('D[ACCOUNT][D][empty][__DELETE__]', $_SESSION['Security']['Map']);
-			$this->assertContains('D[ACTION]', $_SESSION['Security']['Map']);
+			$this->assertStringContainsString('name="R[ACTION]" value="save"', $html);
+			$this->assertStringNotContainsString('table-light', $html);
+			$this->assertSame(1, $xpath->query('//tr[@data-account-id="company"]//span[contains(@class,"text-bg-primary")][text()="Rechnungsadresse"]')->length);
 		} finally {
 			libxml_clear_errors();
 			libxml_use_internal_errors($previous);

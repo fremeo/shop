@@ -14,5 +14,6 @@ if (($R['ACTION'] ?? null) === 'save') {
 $pattern = [];
 $C['fremeo/shop']['CData']->get_Pattern($pattern);
 $D['R']['AttributeFieldTypes'] = $pattern['PATTERN']['ATTRIBUTE']['D']['PROPERTY']['FieldType']['enum'];
+$D['R']['AttributeSections'] = $pattern['PATTERN']['ATTRIBUTE']['Section']['enum'];
 $C['fremeo/shop']['CData']->get_object($D, $F);
 unset($F['ATTRIBUTE']);

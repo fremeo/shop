@@ -2,7 +2,7 @@
 
 $R['AccountAdmin'] = ['Errors' => [], 'Saved' => false];
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($D['ACTION'] ?? null) === 'save') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($R['ACTION'] ?? null) === 'save') {
 	if (!is_array($D['ACCOUNT']['D'] ?? [])) {
 		$R['AccountAdmin']['Errors'][] = 'account_list_error_data';
 	} else {

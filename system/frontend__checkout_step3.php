@@ -1,23 +1,11 @@
 <?php
-
-if(($D['SESSION']['BASKET']['ORDER']['D'][ $D['SESSION']['OrderId'] ]['ARTICLE']['D']??null)) {
-	$F['ARTICLE']['W'][0]['ID'] = array_keys( $D['SESSION']['BASKET']['ORDER']['D'][ $D['SESSION']['OrderId'] ]['ARTICLE']['D']); #Lade Alle Artikel die im Warenkorb liegen
-	
-	$C['fremeo/shop']['CData']->get_object($d,$F); 
-	$F['ARTICLE']['W'][1]['ID'] = array_keys($d['ARTICLE']['ParentId']['D']); #Vater IDs hollen
-
-
-	$F['ARTICLE']['ATTRIBUTE']['LANGUAGE'] = [];
-	#$F['ARTICLE']['STOCK'] = [];
-	$F['ARTICLE']['CUSTOMERGROUP'] = [];
+require __DIR__ . '/checkout_data.php';
+if ($R['Checkout']['Total'] === null && $R['Checkout']['Error'] === '') {
+	$R['Checkout']['Error'] = 'checkout_method_error';
 }
-$F['SHIPPING']['LANGUAGE'] = [];
-$F['SHIPPING']['PAYMENT'] = [];
-$F['SHIPPING']['COUNTRY'] = [];
-
-$F['PAYMENT']['W'][0]['Active'] = 1;
-/*$F['PAYMENT']['LANGUAGE'] = [];
-*/
-#ToDo: Wird vorausgesetzt dass der Benutzer eingellogt ist.
-#Lade standard Adresse aus dem Account
-##$F['ACCOUNT']['ADDRESS']['W'][0]['Active'] = 1;
+if ($R['Checkout']['Error'] === '') {
+	$_SESSION['CheckoutReview'] = [
+		'AccountId' => $checkoutAccountId, 'OrderId' => $checkoutOrderId, 'Basket' => $checkoutBasket,
+		'Items' => $R['Checkout']['Items'], 'Shipping' => $R['Checkout']['SelectedShipping'], 'PaymentId' => $R['Checkout']['PaymentId'],
+	];
+}

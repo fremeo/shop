@@ -18,13 +18,13 @@
 			<span class="text-body-secondary">{i18n key="account_list_number"}: {$account.Number|default:''|escape} · {i18n key="account_list_id"}: {$accountId|escape}</span>
 		</div>
 		<form method="post" id="accountEditForm">
-			<input type="hidden" name="{$D.C.Security->registerSecurityD('D[ACTION]')|escape}" value="save">
+			<input type="hidden" name="R[ACTION]" value="save">
 			<h2 class="h5">{i18n key="account_edit_addresses"}</h2>
 			{if $account.ADDRESS.D|default:[]}
 				<p class="small text-body-secondary">{i18n key="account_edit_invoice_hint"}</p>
 				<div class="table-responsive">
 					<table class="table table-sm table-striped align-middle">
-						<thead class="table-light">
+						<thead>
 							<tr>
 								<th scope="col">{i18n key="account_edit_address"}</th>
 								<th scope="col" class="text-center">{i18n key="account_list_active"}</th>
@@ -101,42 +101,113 @@
 			{/if}
 
 			<h2 class="h5 mt-4">{i18n key="account_list_users"}</h2>
-			{if $account.USER.D|default:[]}
-				<div class="table-responsive">
-					<table class="table table-striped align-middle">
-						<thead class="table-light">
-							<tr>
-								<th scope="col">{i18n key="account_list_id"}</th>
-								<th scope="col">{i18n key="account_list_name"}</th>
-								<th scope="col">{i18n key="account_edit_mail"}</th>
-								<th scope="col">{i18n key="account_edit_login_status"}</th>
-								<th scope="col">{i18n key="account_edit_membership_active"}</th>
+			{$hasMembers = false}
+			{foreach $account.USER.D|default:[] as $userId => $membership}
+				{if (string)$userId !== (string)$account.UserId|default:''}{$hasMembers = true}{/if}
+			{/foreach}
+			<div class="d-flex flex-wrap gap-2 mb-3">
+				<label for="account-user-search" class="visually-hidden">{i18n key="account_edit_user_search"}</label>
+				<input type="search" id="account-user-search" class="form-control w-auto" placeholder="{i18n key='account_edit_user_search'}">
+				<label for="account-user-choice" class="visually-hidden">{i18n key="account_edit_user_choose"}</label>
+				<select id="account-user-choice" class="form-select w-auto">
+					<option value="">{i18n key="account_edit_user_choose"}</option>
+					{foreach $D.USER.D|default:[] as $userId => $user}
+						{if $user.Active|default:0 && (string)$userId !== (string)$account.UserId|default:'' && !isset($account.USER.D[$userId])}
+							<option value="{$userId|escape}" data-search="{$user.Name|default:''|escape} {$user.Mail|default:''|escape}">{$user.Name|default:$userId|escape} ({$user.Mail|default:''|escape})</option>
+						{/if}
+					{/foreach}
+				</select>
+				<button type="button" class="btn btn-outline-primary" id="account-user-add" title="{i18n key='account_edit_user_add'}" aria-label="{i18n key='account_edit_user_add'}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+			</div>
+			{if !$hasMembers}
+				<div class="alert alert-info" id="account-user-empty">{i18n key="account_edit_no_users"}</div>
+			{/if}
+			<div class="table-responsive" id="account-user-table" {if !$hasMembers}hidden{/if}>
+				<table class="table table-striped align-middle">
+					<thead>
+						<tr>
+							<th scope="col">{i18n key="account_list_id"}</th>
+							<th scope="col">{i18n key="account_list_name"}</th>
+							<th scope="col">{i18n key="account_edit_mail"}</th>
+							<th scope="col">{i18n key="account_edit_login_status"}</th>
+							<th scope="col">{i18n key="account_edit_membership_active"}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{foreach $account.USER.D|default:[] as $userId => $membership}
+							{if (string)$userId !== (string)$account.UserId|default:''}
+							<tr data-user-id="{$userId|escape}">
+								<th scope="row" class="text-break">{$userId|escape}</th>
+								<td class="text-break">{$D.USER.D[$userId].Name|default:''|escape}</td>
+								<td class="text-break">{$D.USER.D[$userId].Mail|default:''|escape}</td>
+								<td>
+									{if !isset($D.USER.D[$userId])}{i18n key="account_edit_user_missing"}
+									{elseif $D.USER.D[$userId].Active|default:0 > 0}{i18n key="account_list_active"}
+									{else}{i18n key="account_edit_inactive"}{/if}
+								</td>
+								<td>
+									<label>{input p=['type' => 'checkbox', 'name' => "D[ACCOUNT][D][{$accountId}][USER][D][{$userId}][Active]", 'value' => $membership.Active|default:0]} <span class="visually-hidden">{i18n key="account_edit_membership_active"}</span></label>
+								</td>
 							</tr>
-						</thead>
-						<tbody>
-							{foreach $account.USER.D as $userId => $membership}
-								<tr data-user-id="{$userId|escape}">
-									<th scope="row" class="text-break">{$userId|escape}</th>
-									<td class="text-break">{$D.USER.D[$userId].Name|default:''|escape}</td>
-									<td class="text-break">{$D.USER.D[$userId].Mail|default:''|escape}</td>
+							{/if}
+						{/foreach}
+						{foreach $D.USER.D|default:[] as $userId => $user}
+							{if $user.Active|default:0 && (string)$userId !== (string)$account.UserId|default:'' && !isset($account.USER.D[$userId])}
+								<tr data-pending-user="{$userId|escape}" hidden>
+									<th scope="row" class="text-break">{$userId|escape}</th><td class="text-break">{$user.Name|default:''|escape}</td><td class="text-break">{$user.Mail|default:''|escape}</td>
+									<td>{i18n key="account_list_active"}</td>
 									<td>
-										{if !isset($D.USER.D[$userId])}{i18n key="account_edit_user_missing"}
-										{elseif $D.USER.D[$userId].Active|default:0 > 0}{i18n key="account_list_active"}
-										{else}{i18n key="account_edit_inactive"}{/if}
-									</td>
-									<td>
-										<label>{input p=['type' => 'checkbox', 'name' => "D[ACCOUNT][D][{$accountId}][USER][D][{$userId}][Active]", 'value' => $membership.Active|default:0]} <span class="visually-hidden">{i18n key="account_edit_membership_active"}</span></label>
+										<input type="hidden" name="{$D.C.Security->registerSecurityD("D[ACCOUNT][D][{$accountId}][USER][D][{$userId}][Active]")|escape}" value="1" disabled>
+										<button type="button" class="btn btn-sm btn-outline-danger" data-remove-pending title="{i18n key='account_edit_user_remove_pending'}" aria-label="{i18n key='account_edit_user_remove_pending'}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 									</td>
 								</tr>
-							{/foreach}
-						</tbody>
-					</table>
-				</div>
-			{else}
-				<div class="alert alert-info">{i18n key="account_edit_no_users"}</div>
-			{/if}
+							{/if}
+						{/foreach}
+					</tbody>
+				</table>
+			</div>
 		</form>
 	{/if}
+<script>
+{literal}
+document.addEventListener('DOMContentLoaded', function () {
+	const search = document.getElementById('account-user-search');
+	const choice = document.getElementById('account-user-choice');
+	const add = document.getElementById('account-user-add');
+	const empty = document.getElementById('account-user-empty');
+	const table = document.getElementById('account-user-table');
+	if (!search || !choice || !add) return;
+	const rows = Array.from(document.querySelectorAll('[data-pending-user]'));
+	const filter = () => {
+		const term = search.value.trim().toLocaleLowerCase();
+		if (empty) empty.hidden = rows.some(row => !row.hidden);
+		if (empty) table.hidden = !empty.hidden;
+		for (const option of Array.from(choice.options).slice(1)) {
+			const row = rows.find(item => item.dataset.pendingUser === option.value);
+			option.hidden = !row.hidden || !option.dataset.search.toLocaleLowerCase().includes(term);
+			option.disabled = option.hidden;
+		}
+		if (choice.selectedOptions[0] && choice.selectedOptions[0].disabled) choice.value = '';
+	};
+	search.addEventListener('input', filter);
+	add.addEventListener('click', () => {
+		const row = rows.find(item => item.dataset.pendingUser === choice.value);
+		if (!row) return;
+		row.hidden = false;
+		row.querySelector('input').disabled = false;
+		choice.value = '';
+		filter();
+	});
+	for (const row of rows) {
+		row.querySelector('[data-remove-pending]').addEventListener('click', () => {
+			row.hidden = true;
+			row.querySelector('input').disabled = true;
+			filter();
+		});
+	}
+});
+{/literal}
+</script>
 {/block}
 
 {block name="inner_footer"}

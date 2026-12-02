@@ -5,7 +5,9 @@
     "type": "module",
     "keywords": ["fremeo", "fremeo-module", "shop"],
     "require": {
-        "php": "^8.0",
+        "php": "^8.2",
+        "ext-mbstring": "*",
+        "dvdoug/boxpacker": "^4.0",
         "fremeo/core": ">=0.0.12 <1.0"
     },
     "prefer-stable": true,

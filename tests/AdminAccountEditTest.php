@@ -27,14 +27,14 @@ class AdminAccountEditTest extends TestCase {
 		}
 		$data = ['ACCOUNT' => ['D' => [
 			'company' => [
-				'Active' => 1, 'Name' => 'Firma <A>', 'Number' => '100',
+				'Active' => 1, 'Name' => 'Firma <A>', 'Number' => '100', 'UserId' => 'owner',
 				'InvoiceAddressId' => 'office',
 				'ADDRESS' => ['D' => [
 					'office' => ['Active' => 1, 'FName' => 'Anna', 'LName' => 'Muster', 'Street' => 'Straße', 'City' => 'Berlin', 'Mail' => '"<mail>'],
 					'inactive' => ['Active' => 0, 'City' => 'Bonn'],
 				]],
 				'USER' => ['D' => [
-					'employee' => ['Active' => 1], 'disabled' => ['Active' => 0], 'missing' => ['Active' => 1],
+					'owner' => ['Active' => 1], 'employee' => ['Active' => 1], 'disabled' => ['Active' => 0], 'missing' => ['Active' => 1],
 				]],
 				'ORDER' => ['D' => ['order' => ['Active' => 1, 'FName' => 'Historisch', 'Street' => 'Alte Straße']]],
 			],
@@ -49,7 +49,10 @@ class AdminAccountEditTest extends TestCase {
 		$data = ['USER' => ['D' => [
 			'employee' => ['Active' => 1, 'Name' => 'Anna <Test>', 'Mail' => 'anna@example.test', 'Password' => 'must-not-leak'],
 			'disabled' => ['Active' => 0, 'Name' => 'Bob', 'Mail' => 'bob@example.test'],
-			'unassigned' => ['Active' => 1, 'Name' => 'Not a member'],
+			'unassigned' => ['Active' => 1, 'Name' => 'Not a member', 'Mail' => 'new@example.test'],
+			'candidate2' => ['Active' => 1, 'Name' => 'Neue <Person>', 'Mail' => 'second@example.test'],
+			'owner' => ['Active' => 1, 'Name' => 'Owner'],
+			'inactive-candidate' => ['Active' => 0, 'Name' => 'Inactive'],
 		]]];
 		$this->C['fremeo/core']['CData']->set_object($data);
 	}
@@ -63,11 +66,13 @@ class AdminAccountEditTest extends TestCase {
 		(new Filesystem())->remove($this->tmp);
 	}
 
-	private function page(array $posted = [], string $method = 'GET', mixed $id = 'company'): array {
+	private function page(array $posted = [], string $method = 'GET', mixed $id = 'company', bool $requestAction = false): array {
 		$_SERVER['REQUEST_METHOD'] = $method;
 		$C = $this->C;
-		$D = ['ACTION' => 'save', 'ACCOUNT' => ['D' => $posted], 'USER' => ['D' => ['injected' => ['Name' => 'fake']]]];
+		$D = ['ACCOUNT' => ['D' => $posted], 'USER' => ['D' => ['injected' => ['Name' => 'fake']]]];
 		$R = ['Id' => $id];
+		if ($requestAction) $R['ACTION'] = 'save';
+		else $D['ACTION'] = 'save';
 		$F = ['PAGE' => []];
 		include __DIR__ . '/../system/admin__account.edit.php';
 		$this->assertSame(['PAGE' => []], $F);
@@ -75,12 +80,12 @@ class AdminAccountEditTest extends TestCase {
 		return $D;
 	}
 
-	public function testGetLoadsAllAddressesAndOnlyAssignedCoreUsersWithoutSecrets(): void {
+	public function testGetLoadsAddressesAndCandidateCoreUsersWithoutSecrets(): void {
 		$data = $this->page(['company' => ['ADDRESS' => ['D' => ['office' => ['City' => 'Injected']]]]]);
 		$this->assertSame('Berlin', $data['ACCOUNT']['D']['company']['ADDRESS']['D']['office']['City']);
 		$this->assertCount(2, $data['ACCOUNT']['D']['company']['ADDRESS']['D']);
-		$this->assertCount(3, $data['ACCOUNT']['D']['company']['USER']['D']);
-		$this->assertSame(['disabled', 'employee'], array_keys($data['USER']['D']));
+		$this->assertCount(4, $data['ACCOUNT']['D']['company']['USER']['D']);
+		$this->assertEqualsCanonicalizing(['disabled', 'employee', 'owner', 'unassigned', 'candidate2', 'inactive-candidate'], array_keys($data['USER']['D']));
 		$this->assertSame('Anna <Test>', $data['USER']['D']['employee']['Name']);
 		$this->assertStringNotContainsString('must-not-leak', serialize($data));
 		$this->assertFalse($data['R']['AccountEdit']['Saved']);
@@ -103,6 +108,33 @@ class AdminAccountEditTest extends TestCase {
 		$other = $this->page([], 'GET', 'other');
 		$this->assertSame(1, (int)$other['ACCOUNT']['D']['other']['USER']['D']['employee']['Active']);
 		$this->assertSame('Hamburg', $other['ACCOUNT']['D']['other']['ADDRESS']['D']['foreign']['City']);
+	}
+
+	public function testAddingExistingActiveUserOnlyOnSave(): void {
+		$data = $this->page();
+		$this->assertArrayNotHasKey('unassigned', $data['ACCOUNT']['D']['company']['USER']['D']);
+		$data = $this->page(['company' => ['USER' => ['D' => [
+			'unassigned' => ['Active' => '1'], 'candidate2' => ['Active' => '1'],
+		]]]], 'POST', 'company', true);
+		$this->assertTrue($data['R']['AccountEdit']['Saved']);
+		$this->assertSame(1, (int)$data['ACCOUNT']['D']['company']['USER']['D']['unassigned']['Active']);
+		$this->assertSame(1, (int)$data['ACCOUNT']['D']['company']['USER']['D']['candidate2']['Active']);
+		$this->assertSame('Not a member', $data['USER']['D']['unassigned']['Name']);
+		$other = $this->page([], 'GET', 'other');
+		$this->assertArrayNotHasKey('unassigned', $other['ACCOUNT']['D']['other']['USER']['D']);
+	}
+
+	public function testOwnerCannotBeAddedAsNewMembership(): void {
+		$updates = ['ACCOUNT' => ['D' => ['other' => ['UserId' => 'owner']]]];
+		$this->C['fremeo/shop']['CData']->set_object($updates);
+		$data = $this->page(['other' => [
+			'ADDRESS' => ['D' => ['foreign' => ['City' => 'Must not change']]],
+			'USER' => ['D' => ['owner' => ['Active' => '1']]],
+		]], 'POST', 'other', true);
+		$this->assertSame('account_edit_error_data', $data['R']['AccountEdit']['Error']);
+		$this->assertFalse($data['R']['AccountEdit']['Saved']);
+		$this->assertSame('Hamburg', $data['ACCOUNT']['D']['other']['ADDRESS']['D']['foreign']['City']);
+		$this->assertArrayNotHasKey('owner', $data['ACCOUNT']['D']['other']['USER']['D']);
 	}
 
 	public function testAddressDeletionPreservesHistoricalOrderAddresses(): void {
@@ -197,7 +229,10 @@ class AdminAccountEditTest extends TestCase {
 			['company' => ['ADDRESS' => ['D' => ['office' => ['City' => []]]]]],
 			['company' => ['ADDRESS' => ['D' => ['office' => ['Active' => null]]]]],
 			['company' => ['USER' => ['D' => ['employee' => ['__DELETE__' => 1]]]]],
-			['company' => ['USER' => ['D' => ['unassigned' => ['Active' => 1]]]]],
+			['company' => ['USER' => ['D' => ['inactive-candidate' => ['Active' => 1]]]]],
+			['company' => ['USER' => ['D' => ['not-existing' => ['Active' => 1]]]]],
+			['company' => ['USER' => ['D' => ['unassigned' => ['Active' => 0]]]]],
+			['company' => ['USER' => ['D' => ['unassigned' => 'invalid']]]],
 			['company' => ['USER' => ['D' => ['employee' => ['Active' => false]]]]],
 			['company' => ['USER' => ['D' => ['employee' => ['Name' => 'Injected']]]]],
 			['company' => ['ADDRESS' => 'invalid']],
@@ -285,10 +320,14 @@ class AdminAccountEditTest extends TestCase {
 		$data['MODULE']['D']['fremeo/shop'] = ['Active' => 1, 'INFO' => [
 			'Type' => 'module', 'ModulDir' => dirname(__DIR__), 'DataDir' => $this->tmp . '/shop',
 		]];
+		$data['MODULE']['D']['fremeo/core'] = ['Active' => 1, 'INFO' => [
+			'Type' => 'core', 'ModulDir' => dirname(__DIR__) . '/../core', 'DataDir' => $this->tmp . '/core',
+		]];
 		$this->C->set('Template', new Template($this->C, $data));
 		$smarty = new \Smarty();
 		$smarty->setCompileDir($this->tmp . '/compiled');
 		$smarty->setCacheDir($this->tmp . '/html-cache');
+		$smarty->setTemplateDir(__DIR__ . '/../../core/system/template');
 		$smarty->registerPlugin(\Smarty::PLUGIN_MODIFIER, 'strstr', 'strstr');
 		$smarty->error_reporting = E_ALL & ~E_WARNING & ~E_NOTICE & ~E_DEPRECATED;
 		$this->C->set('Smarty', $smarty);
@@ -310,6 +349,12 @@ class AdminAccountEditTest extends TestCase {
 			$this->assertSame(1, $xpath->query('//tr[@data-address-id="office"]//input[@type="radio"][@checked]')->length);
 			$this->assertSame(102, $xpath->query('//tr[@data-address-id]//input[@type="checkbox"]')->length);
 			$this->assertSame(3, $xpath->query('//tr[@data-user-id]')->length);
+			$this->assertSame(0, $xpath->query('//tr[@data-user-id="owner"]')->length);
+			$this->assertSame(1, $xpath->query('//select[@id="account-user-choice"]/option[@value="unassigned"]')->length);
+			$this->assertSame(0, $xpath->query('//select[@id="account-user-choice"]/option[@value="owner" or @value="employee" or @value="inactive-candidate"]')->length);
+			$this->assertSame(1, $xpath->query('//tr[@data-pending-user="unassigned"][@hidden]//input[@disabled]')->length);
+			$this->assertSame(1, $xpath->query('//tr[@data-pending-user="candidate2"][@hidden]//input[@disabled]')->length);
+			$this->assertSame(1, $xpath->query('//tr[@data-user-id="employee"]/parent::tbody/tr[@data-pending-user="unassigned"]')->length);
 			$this->assertSame(1, $xpath->query('//button[@form="accountEditForm"][@type="submit"]')->length);
 			$this->assertSame(0, $xpath->query('//form//button[@type="submit"]')->length);
 			$this->assertSame(102, $xpath->query('//input[@data-address-delete][@disabled]')->length);
@@ -317,9 +362,11 @@ class AdminAccountEditTest extends TestCase {
 			$this->assertSame('"<mail>', $xpath->query('//input[@id="account-address-office-Mail"]')->item(0)->getAttribute('value'));
 			$this->assertStringContainsString('Firma &lt;A&gt;', $html);
 			$this->assertStringContainsString('Anna &lt;Test&gt;', $html);
+			$this->assertStringContainsString('Neue &lt;Person&gt;', $html);
 			$this->assertStringContainsString('Benutzer nicht mehr vorhanden', $html);
 			$this->assertStringNotContainsString('must-not-leak', $html);
 			$this->assertContains('D[ACCOUNT][D][company][USER][D][employee][Active]', $_SESSION['Security']['Map']);
+			$this->assertContains('D[ACCOUNT][D][company][USER][D][unassigned][Active]', $_SESSION['Security']['Map']);
 			$this->assertContains('D[ACCOUNT][D][company][ADDRESS][D][office][__DELETE__]', $_SESSION['Security']['Map']);
 			$this->assertContains('D[ACCOUNT][D][company][InvoiceAddressId]', $_SESSION['Security']['Map']);
 		} finally {

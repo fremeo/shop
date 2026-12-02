@@ -24,7 +24,7 @@
 {/function}
 
 {function name=address_action}
-	<input type="hidden" name="R[Action]" value="save">
+	<input type="hidden" name="R[ACTION]" value="save">
 {/function}
 
 {block name="account_body"}
@@ -41,28 +41,28 @@
 		<div class="alert alert-success" role="status">{i18n key="address_saved"}</div>
 	{/if}
 	{if !$D.R.AddressPage.Error || $D.R.AddressPage.Error != 'address_error_account'}
-		{$accountId = $D.SESSION.AccountId}
+		{$accountId = $D.R.AddressPage.AccountId}
 		{$account = $D.ACCOUNT.D[$accountId]}
 		{$invoiceId = $account.InvoiceAddressId|default:''}
 		{if $account.ADDRESS.D|default:[]}
-			<div class="row g-3 mb-4">
+			<div class="list-group mb-4" data-address-list>
 				{foreach $account.ADDRESS.D as $addressId => $address}
-					<div class="col-12 col-xl-6">
-						<section class="card h-100" data-address-id="{$addressId|escape}">
-							<div class="card-body">
-								<h2 class="h5 card-title">{$address.FName|default:''|escape} {$address.LName|default:''|escape}</h2>
-								<p class="mb-2">
-									{$address.Street|default:''|escape} {$address.HNumber|default:''|escape}<br>
-									{$address.Postcode|default:''|escape} {$address.City|default:''|escape}<br>
-									{$address.CountryId|default:''|escape}
-									{if $address.Phone|default:''}<br>{$address.Phone|escape}{/if}
-									{if $address.Mail|default:''}<br>{$address.Mail|escape}{/if}
-								</p>
-								<p>
+					<div class="list-group-item p-3">
+						<section data-address-id="{$addressId|escape}">
+							<div>
+								<div class="mb-2 text-break" data-address-summary>
+									<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+										<h2 class="h6 mb-0 me-auto">{$address.FName|default:''|escape} {$address.LName|default:''|escape}</h2>
 									{if $address.Active|default:0}<span class="badge text-bg-success">{i18n key="address_active"}</span>
 									{else}<span class="badge text-bg-secondary">{i18n key="address_inactive"}</span>{/if}
 									{if $invoiceId !== '' && (string)$invoiceId === (string)$addressId}<span class="badge text-bg-primary">{i18n key="address_invoice_default"}</span>{/if}
-								</p>
+									</div>
+									<div class="d-flex flex-wrap column-gap-4 row-gap-1 text-body-secondary">
+										<span>{$address.Street|default:''|escape} {$address.HNumber|default:''|escape}, {$address.Postcode|default:''|escape} {$address.City|default:''|escape}, {$address.CountryId|default:''|escape}</span>
+										{if $address.Phone|default:''}<span>{$address.Phone|escape}</span>{/if}
+										{if $address.Mail|default:''}<span>{$address.Mail|escape}</span>{/if}
+									</div>
+								</div>
 								<details>
 									<summary class="btn btn-outline-primary btn-sm mb-2">{i18n key="address_edit"}</summary>
 									<form method="post" class="border rounded p-3 mb-3">
@@ -72,7 +72,7 @@
 										<button type="submit" class="btn btn-primary btn-sm">{i18n key="address_save"}</button>
 									</form>
 								</details>
-								<div class="d-flex flex-wrap gap-2">
+								<div class="d-flex flex-wrap align-items-center gap-2" data-address-actions>
 									<form method="post">
 										{address_action}
 										<label>{input p=['type' => 'checkbox', 'name' => "D[ACCOUNT][D][{$accountId}][ADDRESS][D][{$addressId}][Active]", 'value' => $address.Active|default:0]} {i18n key="address_active"}</label>
@@ -119,7 +119,7 @@
 		if (!button || !confirm(button.dataset.confirm)) return;
 		const form = button.closest('[data-address-delete-form]');
 		const card = form.closest('[data-address-id]');
-		card.querySelectorAll('.card-body > h2, .card-body > p, .card-body > details, .card-body > div > form:not([data-address-delete-form])').forEach(function (element) {
+		card.querySelectorAll('[data-address-summary], details, [data-address-actions] > form:not([data-address-delete-form])').forEach(function (element) {
 			element.classList.add('d-none');
 			element.querySelectorAll('input, button').forEach(function (input) { input.disabled = true; });
 		});

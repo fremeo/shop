@@ -13,13 +13,26 @@ $F['ACCOUNT']['W'][0]['ID'] = $accountId;
 $F['ACCOUNT']['ADDRESS'] = [];
 $F['ACCOUNT']['USER'] = [];
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($D['ACTION'] ?? null) === 'save') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($R['ACTION'] ?? $D['ACTION'] ?? null) === 'save') {
 	$accountExisting = null;
 	$C['fremeo/shop']['CData']->get_object($accountExisting, $F);
 	if (!isset($accountExisting['ACCOUNT']['D'][$accountId])) {
 		unset($D['ACCOUNT'], $F['ACCOUNT']);
 		$R['AccountEdit']['Error'] = 'account_edit_error_missing';
 		return;
+	}
+	$accountNewUsers = [];
+	$accountPostedUsers = $D['ACCOUNT']['D'][$accountId]['USER']['D'] ?? [];
+	if (is_array($accountPostedUsers)) {
+		foreach ($accountPostedUsers as $id => $row) {
+			if (!isset($accountExisting['ACCOUNT']['D'][$accountId]['USER']['D'][$id])) $accountNewUsers[] = (string)$id;
+		}
+	}
+	$accountCoreUsers = [];
+	if ($accountNewUsers) {
+		$F['USER']['W'][0]['ID'] = $accountNewUsers;
+		$C['fremeo/core']['CData']->get_object($accountCoreUsers, $F);
+		unset($F['USER']);
 	}
 	if (!is_array($D['ACCOUNT']['D'] ?? []) || array_diff(array_keys($D['ACCOUNT']['D'] ?? []), [$accountId])
 		|| !is_array($D['ACCOUNT']['D'][$accountId] ?? [])
@@ -38,8 +51,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($D['ACTION'] ?? null) === 
 				$accountFields = $accountType === 'USER' ? ['Active']
 					: [...array_keys($accountPattern['ACCOUNT']['D']['ADDRESS']), '__DELETE__'];
 				if (!preg_match('/^[A-Za-z0-9_-]+$/D', (string)$accountChildId)
-					|| !isset($accountExisting['ACCOUNT']['D'][$accountId][$accountType]['D'][$accountChildId])
-					|| !is_array($accountRow) || array_diff(array_keys($accountRow), $accountFields)
+					|| !is_array($accountRow)
+					|| (!isset($accountExisting['ACCOUNT']['D'][$accountId][$accountType]['D'][$accountChildId])
+						&& ($accountType !== 'USER'
+							|| (string)$accountChildId === (string)($accountExisting['ACCOUNT']['D'][$accountId]['UserId'] ?? '')
+							|| empty($accountCoreUsers['USER']['D'][$accountChildId]['Active'])
+							|| ($accountRow['Active'] ?? null) != 1))
+					|| array_diff(array_keys($accountRow), $accountFields)
 					|| array_filter($accountRow, static fn ($value, $field) => in_array($field, ['Active', '__DELETE__'], true)
 						? !in_array($value, [0, 1, '0', '1'], true) : !is_string($value), ARRAY_FILTER_USE_BOTH)) {
 					$R['AccountEdit']['Error'] = 'account_edit_error_data';
@@ -90,11 +108,9 @@ if (!isset($D['ACCOUNT']['D'][$accountId])) {
 	return;
 }
 $R['AccountEdit']['Id'] = $accountId;
-if (!empty($D['ACCOUNT']['D'][$accountId]['USER']['D'])) {
-	$F['USER']['W'][0]['ID'] = array_keys($D['ACCOUNT']['D'][$accountId]['USER']['D']);
-	$C['fremeo/core']['CData']->get_object($D, $F);
-	unset($F['USER']);
-	foreach ($D['USER']['D'] ?? [] as $accountUserId => $accountUser) {
-		$D['USER']['D'][$accountUserId] = array_intersect_key($accountUser, array_flip(['Active', 'Name', 'Mail']));
-	}
+$F['USER'] = [];
+$C['fremeo/core']['CData']->get_object($D, $F);
+unset($F['USER']);
+foreach ($D['USER']['D'] ?? [] as $accountUserId => $accountUser) {
+	$D['USER']['D'][$accountUserId] = array_intersect_key($accountUser, array_flip(['Active', 'Name', 'Mail']));
 }
