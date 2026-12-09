@@ -144,7 +144,6 @@ class AdminAttributeListTest extends TestCase {
 				'ATTRIBUTE' => ['D' => [$id => ['LANGUAGE' => ['D' => ['EN' => ['Title' => 'Size'], 'DE' => ['Enum' => '["de"]']]],
 					'PROPERTY' => ['D' => [$property => ['Enum' => '["x"]', 'LANGUAGE' => ['D' => ['DE' => ['Enum' => '["property"]']]]]]]]]],
 				'ARTICLE' => ['D' => ['product' => ['ATTRIBUTE' => ['D' => [$id => ['ITEM' => ['D' => ['item' => ['PROPERTY' => ['D' => ['value' => ['Value' => '42']]]]]]]]]]]],
-				'ATTRIBUTE_SET' => ['D' => ['set' => ['ATTRIBUTE_GROUP' => ['D' => ['group' => ['ATTRIBUTE' => ['D' => [$id => []]]]]]]]],
 			];
 			$db->set_object($seed);
 			$result = $this->save($file, ['id' => $id, 'data' => ['Active' => 1]], 'GET');
@@ -167,10 +166,9 @@ class AdminAttributeListTest extends TestCase {
 			$this->assertEmpty($result['attributes'][$id]['PROPERTY']['D'] ?? []);
 			$this->save($file, ['id' => $id, 'data' => '__DELETE__']);
 			$stored = [];
-			$filter = ['ARTICLE' => ['ATTRIBUTE' => ['ITEM' => ['PROPERTY' => []]]], 'ATTRIBUTE_SET' => ['ATTRIBUTE_GROUP' => ['ATTRIBUTE' => []]]];
+			$filter = ['ARTICLE' => ['ATTRIBUTE' => ['ITEM' => ['PROPERTY' => []]]]];
 			$db->get_object($stored, $filter);
 			$this->assertSame('changed', $stored['ARTICLE']['D']['product']['ATTRIBUTE']['D'][$id]['ITEM']['D']['item']['PROPERTY']['D']['value']['Value']);
-			$this->assertArrayHasKey($id, $stored['ATTRIBUTE_SET']['D']['set']['ATTRIBUTE_GROUP']['D']['group']['ATTRIBUTE']['D']);
 		} finally {
 			unset($db);
 			gc_collect_cycles();

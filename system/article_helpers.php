@@ -1,7 +1,7 @@
 <?php
 
 $articleGroup = static function (array $article, array $categories): ?array {
-	$id = $article['CategoryId'] ?? '';
+	$id = $article['ProductTypeId'] ?? '';
 	if ($id === '') return null;
 	$chain = [];
 	while ($id !== '' && isset($categories[$id]) && !isset($chain[$id])) {
@@ -55,7 +55,40 @@ $articleValue = static function (array $article, string $attribute, string $prop
 	$legacy = $legacyFallback ? ($article['ATTRIBUTE']['D'][$attribute] ?? []) : [];
 	return (string)($localized ? ($legacy['LANGUAGE']['D']['DE']['Value'] ?? '') : ($legacy['Value'] ?? ''));
 };
+$articleUrl = static function (array $article, string $id, array $links) use ($articleValue): string {
+	$linkId = $articleValue($article, 'Link', 'LinkId');
+	$link = $links[$linkId] ?? [];
+	return !empty($link['Active']) && ($link['FromURL'] ?? '') !== ''
+		? $link['FromURL']
+		: '?R[Page]=frontend__article.details&R[ModuleId]=fremeo/shop&R[ArticleId]=' . rawurlencode($id);
+};
 $articleImages = static function (array $article, array $parent, array $categories) use ($articleGroup, $articleFileIds, $variantImages): array {
+	$media = array_replace_recursive($parent['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D'] ?? [], $article['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D'] ?? []);
+	$hasMedia = false;
+	foreach ([$parent, $article] as $source) {
+		foreach ($source['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D'] ?? [] as $item) {
+			if ($articleFileIds((string)($item['PROPERTY']['D']['FileId']['Value'] ?? ''))) $hasMedia = true;
+		}
+	}
+	foreach (array_keys(json_decode($article['VariantImageState'] ?? '{}', true) ?: []) as $path) {
+		if (str_starts_with((string)$path, 'ATTRIBUTE][D][ProductMedia][ITEM][D][')) $hasMedia = true;
+	}
+	if ($hasMedia) {
+		$assignment = $articleGroup(array_replace($parent, $article), $categories);
+		$mode = $assignment['ProductMedia']['PROPERTY']['D']['FileId']['EnumState'] ?? '';
+		$main = [];
+		$other = [];
+		foreach ($media as $itemId => $item) {
+			$path = ['ATTRIBUTE', 'D', 'ProductMedia', 'ITEM', 'D', $itemId, 'PROPERTY', 'D', 'FileId', 'Value'];
+			$ids = ($article['ParentId'] ?? '') !== ''
+				? $variantImages($article, $parent, $path, $mode)['ids']
+				: $articleFileIds((string)($item['PROPERTY']['D']['FileId']['Value'] ?? ''));
+			if (($item['PROPERTY']['D']['Role']['Value'] ?? '') === 'main') $main = array_merge($main, $ids);
+			else $other = array_merge($other, $ids);
+		}
+		return array_values(array_unique(array_filter([...$main, ...$other],
+			static fn ($id) => is_string($id) && preg_match('/\A[a-zA-Z0-9_-]+\z/', $id))));
+	}
 	$hasOwnImage = false;
 	foreach ($article['ATTRIBUTE']['D']['Image']['ITEM']['D'] ?? [] as $item) {
 		if (isset($item['PROPERTY']['D']['FileId']['Value'])) $hasOwnImage = true;

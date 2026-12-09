@@ -2,11 +2,11 @@
 
 if (($D['ACTION'] ?? null) === 'save') {
 	$stored = [];
-	$F['CATEGORY'] = [];
+	$F['PRODUCT_TYPE'] = [];
 	$C['fremeo/shop']['CData']->get_object($stored, $F);
-	unset($F['CATEGORY']);
-	$categories = $stored['CATEGORY']['D'] ?? [];
-	$changes = $D['CATEGORY']['D'] ?? [];
+	unset($F['PRODUCT_TYPE']);
+	$categories = $stored['PRODUCT_TYPE']['D'] ?? [];
+	$changes = $D['PRODUCT_TYPE']['D'] ?? [];
 	$error = '';
 	$deleted = [];
 
@@ -58,8 +58,9 @@ if (($D['ACTION'] ?? null) === 'save') {
 		$F['ARTICLE'] = [];
 		$C['fremeo/shop']['CData']->get_object($stored, $F);
 		unset($F['ARTICLE']);
-		foreach ($stored['ARTICLE']['D'] ?? [] as $article) {
-			if (isset($deleted[$article['CategoryId'] ?? ''])) {
+		foreach ($stored['ARTICLE']['D'] ?? [] as $id => $article) {
+			$categoryId = $D['ARTICLE']['D'][$id]['ProductTypeId'] ?? $article['ProductTypeId'] ?? '';
+			if (isset($deleted[$categoryId])) {
 				$error = 'articles';
 				break;
 			}
@@ -72,20 +73,29 @@ if (($D['ACTION'] ?? null) === 'save') {
 	}
 	http_response_code(422);
 	$R['CategoryError'] = $error;
-	$R['CategoryDraft'] = $D['CATEGORY'] ?? [];
-	unset($D['CATEGORY']);
+	$R['CategoryDraft'] = $D['PRODUCT_TYPE'] ?? [];
+	$R['CategoryArticleDraft'] = $D['ARTICLE'] ?? [];
+	unset($D['PRODUCT_TYPE'], $D['ARTICLE']);
 }
 
-$F['CATEGORY']['LANGUAGE'] = [];
-$F['CATEGORY']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
+$F['PRODUCT_TYPE']['LANGUAGE'] = [];
+$F['PRODUCT_TYPE']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
 $F['ATTRIBUTE']['LANGUAGE'] = [];
 $F['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
 $F['ARTICLE']['ATTRIBUTE']['ITEM']['PROPERTY']['LANGUAGE'] = [];
 $C['fremeo/shop']['CData']->get_object($D, $F);
-unset($F['CATEGORY'], $F['ATTRIBUTE'], $F['ARTICLE']);
+unset($F['PRODUCT_TYPE'], $F['ATTRIBUTE'], $F['ARTICLE']);
+
+require __DIR__ . '/article_helpers.php';
+$R['CategoryArticleImages'] = [];
+foreach ($D['ARTICLE']['D'] ?? [] as $id => $article) {
+	if (($article['ParentId'] ?? '') !== '') continue;
+	$images = $articleImages($article, [], []);
+	if ($images) $R['CategoryArticleImages'][$id] = $images[0];
+}
 
 if (isset($R['CategoryDraftId']) && is_string($R['CategoryDraftId'])
 	&& preg_match('/^[0-9]{1,10}$/D', $R['CategoryDraftId'])
-	&& !isset($D['CATEGORY']['D'][$R['CategoryDraftId']])) {
+	&& !isset($D['PRODUCT_TYPE']['D'][$R['CategoryDraftId']])) {
 	$R['CategoryNewId'] = $R['CategoryDraftId'];
 }

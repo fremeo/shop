@@ -44,8 +44,9 @@ $checkoutRules = require __DIR__ . '/article_order_rules.php';
 foreach ($checkoutBasket['ARTICLE']['D'] ?? [] as $id => $entry) {
 	$article = $D['ARTICLE']['D'][$id] ?? [];
 	$parent = $D['ARTICLE']['D'][$article['ParentId'] ?? ''] ?? [];
-	$rules = $checkoutRules($article, $parent, !empty($D['ARTICLE']['ParentId']['D'][$id]['ARTICLE']['D']));
 	$quantity = $entry['Stock'] ?? '';
+	$rules = $checkoutRules($article, $parent, !empty($D['ARTICLE']['ParentId']['D'][$id]['ARTICLE']['D']),
+		is_numeric($quantity) ? (float)$quantity : null);
 	if (!$article || (!$parent && !empty($article['ParentId'])) || ($parent && empty($parent['Active'])) || !$rules['available']
 		|| !is_numeric($quantity) || !is_finite((float)$quantity) || (float)$quantity <= 0
 		|| (float)$quantity < $rules['min'] || ($rules['max'] !== null && (float)$quantity > $rules['max'])
@@ -73,7 +74,8 @@ foreach ($checkoutBasket['ARTICLE']['D'] ?? [] as $id => $entry) {
 		if ($value !== '') $variants[] = $value;
 	}
 	$R['Checkout']['Items'][$id] = ['Active' => 1, 'Number' => $sku,
-		'Title' => $title . ($variants ? ' – ' . implode(', ', $variants) : ''), 'Price' => $price, 'Stock' => (float)$quantity];
+		'Title' => $title . ($variants ? ' – ' . implode(', ', $variants) : ''), 'Price' => $price, 'Stock' => (float)$quantity,
+		'Unit' => $rules['unit']];
 	$R['Checkout']['Subtotal'] += round($price * (float)$quantity, 2);
 }
 $shippingMethods = require __DIR__ . '/shipping_methods.php';

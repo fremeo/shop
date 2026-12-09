@@ -19,11 +19,11 @@
 			{foreach from=$D.ARTICLE['ParentId'].D[NULL].ARTICLE.D key="kART" item="ART"}
 				<tr>
 					<td scope="row">{$kART|escape}</td>
-					<td scope="row">{if $ART.ATTRIBUTE.D['Image'].Value|default:''}{$Pics = json_decode($ART.ATTRIBUTE.D['Image'].Value,true)}
+					<td scope="row">{if $D.R.ArticleListImages[$kART]|default:''}
 						<picture> 
-							<source srcset="file/{$Pics[0]|escape}_50x50.avif" type="image/avif"/>
-							<source srcset="file/{$Pics[0]|escape}_50x50.webp" type="image/webp"/>
-							<img src="file/{$Pics[0]|escape}_50x50.png" alt="">
+							<source srcset="file/{$D.R.ArticleListImages[$kART]|escape}_50x50.avif" type="image/avif"/>
+							<source srcset="file/{$D.R.ArticleListImages[$kART]|escape}_50x50.webp" type="image/webp"/>
+							<img src="file/{$D.R.ArticleListImages[$kART]|escape}_50x50.jpg" alt="" width="50" height="50">
 						</picture>
 						{/if}</td>
 					<td scope="row">{input p=['name' => "D[ARTICLE][D][{$kART}][Active]", "type" => 'checkbox', 'value'=>$ART.Active|default:0]}</td>

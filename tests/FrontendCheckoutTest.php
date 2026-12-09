@@ -137,6 +137,70 @@ class FrontendCheckoutTest extends TestCase {
 		return $smarty->fetch($template);
 	}
 
+	public function testTierPriceAndUnitAreSavedWithOrder(): void {
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Price']['ITEM']['D'][0]['PROPERTY']['D'] = [
+			'Unit' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'm']]]], 'Amount' => ['Value' => '10'],
+		];
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Price']['ITEM']['D']['tier']['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'regular'], 'Amount' => ['Value' => '2'],
+			'MinQuantity' => ['Value' => '10'], 'Unit' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'm']]]],
+		];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D']['item']['Stock'] = 10;
+		$basket = $this->page('frontend__basket');
+		$this->assertSame('2,00', $basket['R']['BasketItems']['item']['price']['current']);
+		$this->assertSame('m', $basket['R']['BasketItems']['item']['rules']['unit']);
+		$this->assertSame(20.0, $basket['R']['BasketSum']);
+		$this->page('frontend__basket', ['ACTION' => 'updateBasketArticle', 'ArticleId' => 'item'], ['BasketQuantity' => 9], 'POST');
+		$basket = $this->page('frontend__basket');
+		$this->assertSame('10,00', $basket['R']['BasketItems']['item']['price']['current']);
+		$this->assertSame(90.0, $basket['R']['BasketSum']);
+		$this->page('frontend__basket', ['ACTION' => 'addArticleToBasket', 'ArticleId' => 'item'], ['BasketQuantity' => 1], 'POST');
+		$data = $this->review();
+		$this->assertSame('', $data['R']['Checkout']['Error']);
+		$this->assertSame(2.0, $data['R']['Checkout']['Items']['item']['Price']);
+		$this->assertSame('m', $data['R']['Checkout']['Items']['item']['Unit']);
+		$this->assertSame(20.0, $data['R']['Checkout']['Subtotal']);
+		$this->assertSame(303, $this->finish()['Status']);
+		$order = $this->page('account__order')['ACCOUNT']['D']['company']['ORDER']['D']['order'];
+		$this->assertSame('m', $order['ARTICLE']['D']['item']['Unit']);
+		$this->assertSame(2.0, (float)$order['ARTICLE']['D']['item']['Price']);
+	}
+
+	public function testConflictingPriceUnitsBlockCheckout(): void {
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Price']['ITEM']['D']['tier']['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'regular'], 'Amount' => ['Value' => '2'],
+			'MinQuantity' => ['Value' => '10'], 'Unit' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'm']]]],
+		];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$basket = $this->page('frontend__basket');
+		$this->assertTrue($basket['R']['BasketItems']['item']['rules']['unitConflict']);
+		$this->assertNull($basket['R']['BasketItems']['item']['price']);
+		$this->assertNull($basket['R']['BasketSum']);
+		$this->assertSame('checkout_article_error', $this->page('frontend__checkout_step2')['R']['Checkout']['Error']);
+	}
+
+	public function testVariantQuantitiesDoNotShareTiers(): void {
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Price']['ITEM']['D']['tier']['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'regular'], 'Amount' => ['Value' => '2'], 'MinQuantity' => ['Value' => '10'],
+		];
+		$seed['ARTICLE']['D']['first'] = ['Active' => 1, 'ParentId' => 'item'];
+		$seed['ARTICLE']['D']['second'] = ['Active' => 1, 'ParentId' => 'item'];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D'] = [
+			'first' => ['Stock' => 5], 'second' => ['Stock' => 5],
+		];
+		$basket = $this->page('frontend__basket');
+		$this->assertSame('10,00', $basket['R']['BasketItems']['first']['price']['current']);
+		$this->assertSame('10,00', $basket['R']['BasketItems']['second']['price']['current']);
+		$this->assertSame(100.0, $basket['R']['BasketSum']);
+		$this->page('frontend__basket', ['ACTION' => 'addArticleToBasket', 'ArticleId' => 'first'], ['BasketQuantity' => 5], 'POST');
+		$basket = $this->page('frontend__basket');
+		$this->assertSame('2,00', $basket['R']['BasketItems']['first']['price']['current']);
+		$this->assertSame('10,00', $basket['R']['BasketItems']['second']['price']['current']);
+		$this->assertSame(70.0, $basket['R']['BasketSum']);
+	}
+
 	public function testMethodsSelectionAndTemplates(): void {
 		$data = $this->page('frontend__checkout_step2');
 		$this->assertSame('', $data['R']['Checkout']['Error']);

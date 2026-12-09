@@ -1,17 +1,17 @@
 {function name="category_fields" categoryId=""}
 	<div data-category-fields="{$categoryId|escape}">
-		{input p=['type' => 'hidden', 'name' => "D[CATEGORY][D][{$categoryId}][Active]", 'ischanged' => 1]}
-		{input p=['type' => 'hidden', 'name' => "D[CATEGORY][D][{$categoryId}][ParentId]", 'ischanged' => 1]}
-		{input p=['type' => 'hidden', 'name' => "D[CATEGORY][D][{$categoryId}][LANGUAGE][D][DE][Title]", 'ischanged' => 1]}
-		{input p=['type' => 'hidden', 'name' => "D[CATEGORY][D][{$categoryId}]", 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'name' => "D[PRODUCT_TYPE][D][{$categoryId}][Active]", 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'name' => "D[PRODUCT_TYPE][D][{$categoryId}][ParentId]", 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'name' => "D[PRODUCT_TYPE][D][{$categoryId}][LANGUAGE][D][DE][Title]", 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'name' => "D[PRODUCT_TYPE][D][{$categoryId}]", 'ischanged' => 1]}
 		{foreach $D.ATTRIBUTE.D|default:[] as $attributeId => $attribute}
 			<div data-category-attribute-fields="{$attributeId|escape}">
-				{input p=['type' => 'hidden', 'name' => "D[CATEGORY][D][{$categoryId}][ATTRIBUTE][D][{$attributeId}][Active]", 'ischanged' => 1]}
-				{input p=['type' => 'hidden', 'name' => "D[CATEGORY][D][{$categoryId}][ATTRIBUTE][D][{$attributeId}]", 'ischanged' => 1]}
+				{input p=['type' => 'hidden', 'name' => "D[PRODUCT_TYPE][D][{$categoryId}][ATTRIBUTE][D][{$attributeId}][Active]", 'ischanged' => 1]}
+				{input p=['type' => 'hidden', 'name' => "D[PRODUCT_TYPE][D][{$categoryId}][ATTRIBUTE][D][{$attributeId}]", 'ischanged' => 1]}
 				{foreach $attribute.PROPERTY.D|default:[] as $propertyId => $property}
 					<div data-category-property-fields="{$propertyId|escape}">
-						{input p=['type' => 'hidden', 'name' => "D[CATEGORY][D][{$categoryId}][ATTRIBUTE][D][{$attributeId}][PROPERTY][D][{$propertyId}][Required]", 'ischanged' => 1]}
-						{input p=['type' => 'hidden', 'name' => "D[CATEGORY][D][{$categoryId}][ATTRIBUTE][D][{$attributeId}][PROPERTY][D][{$propertyId}]", 'ischanged' => 1]}
+						{input p=['type' => 'hidden', 'name' => "D[PRODUCT_TYPE][D][{$categoryId}][ATTRIBUTE][D][{$attributeId}][PROPERTY][D][{$propertyId}][Required]", 'ischanged' => 1]}
+						{input p=['type' => 'hidden', 'name' => "D[PRODUCT_TYPE][D][{$categoryId}][ATTRIBUTE][D][{$attributeId}][PROPERTY][D][{$propertyId}]", 'ischanged' => 1]}
 					</div>
 				{/foreach}
 			</div>
@@ -20,6 +20,12 @@
 {/function}
 
 {block name="inner_body"}
+	<style>
+		#categoryNavigation { max-height: var(--category-navigation-height, 100vh); overflow-y: auto; overscroll-behavior: contain; }
+		@media (min-width: 768px) {
+			#categoryNavigation { position: sticky; top: 0; align-self: flex-start; }
+		}
+	</style>
 	<div id="categoryError" class="alert alert-danger" role="alert" hidden></div>
 	{if $D.R.CategoryError|default:''}
 		<div class="alert alert-danger" role="alert">
@@ -28,11 +34,11 @@
 			{else}{i18n key="category_hierarchy_error"}{/if}
 		</div>
 	{/if}
-	{if !isset($D.CATEGORY.D.main)}
+	{if !isset($D.PRODUCT_TYPE.D.main)}
 		<div class="alert alert-warning" role="alert">{i18n key="category_missing_root"}</div>
 	{/if}
 	<div class="row g-2 mx-0">
-		<nav class="col-md-4 col-lg-3 border rounded p-2" aria-label="{i18n key="category_title"}">
+		<nav id="categoryNavigation" class="col-md-4 col-lg-3 border rounded p-2" aria-label="{i18n key="category_title"}">
 			<button type="button" class="btn btn-outline-secondary btn-sm mb-2" id="categoryAllArticles" aria-pressed="true">{i18n key="category_all_articles"}</button>
 			<div id="categoryTree"></div>
 		</nav>
@@ -42,6 +48,7 @@
 					<thead>
 						<tr>
 							<th scope="col">{i18n key="category_article_id"}</th>
+							<th scope="col">{i18n key="category_article_image"}</th>
 							<th scope="col">{i18n key="category_article_sku"}</th>
 							<th scope="col">{i18n key="category_article_title"}</th>
 							<th scope="col"></th>
@@ -50,8 +57,15 @@
 					<tbody id="categoryArticleRows">
 						{foreach $D.ARTICLE.D|default:[] as $articleId => $article}
 							{if !isset($article.ParentId) || $article.ParentId === ''}
-							<tr data-article-category="{$article.CategoryId|default:''|escape}">
+							<tr draggable="true" data-article-id="{$articleId|escape}" data-article-category="{$article.ProductTypeId|default:''|escape}">
 								<td>{$articleId|escape}</td>
+								<td>{if $D.R.CategoryArticleImages[$articleId]|default:''}
+									<picture>
+										<source srcset="file/{$D.R.CategoryArticleImages[$articleId]|escape}_50x50.avif" type="image/avif">
+										<source srcset="file/{$D.R.CategoryArticleImages[$articleId]|escape}_50x50.webp" type="image/webp">
+										<img src="file/{$D.R.CategoryArticleImages[$articleId]|escape}_50x50.jpg" alt="" width="50" height="50" style="object-fit:contain;">
+									</picture>
+								{/if}</td>
 								<td class="text-break">{foreach $article.ATTRIBUTE.D.Identifiers.ITEM.D|default:[] as $item}{if ($item.PROPERTY.D.Type.Value|default:'') === 'Sku'}{$item.PROPERTY.D.Value.Value|default:''|escape}{break}{/if}{/foreach}</td>
 								<td class="text-break">{foreach $article.ATTRIBUTE.D.Title.ITEM.D|default:[] as $item}{$item.PROPERTY.D.Title.LANGUAGE.D.DE.Value|default:''|escape}{break}{/foreach}</td>
 								<td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="?R[Page]=admin__article.edit&amp;R[ModuleId]=fremeo/shop&amp;R[Id]={$articleId|escape:'url'}" aria-label="{i18n key="category_article_edit"}" title="{i18n key="category_article_edit"}"><i class="fa-solid fa-pen" aria-hidden="true"></i></a></td>
@@ -94,19 +108,29 @@
 	<form method="post" id="categoryForm">
 		<input type="hidden" name="{$D.C.Security->registerSecurityD('D[ACTION]')|escape}" value="save">
 		<div id="categoryFields">
-			{foreach $D.CATEGORY.D|default:[] as $categoryId => $category}
+			{foreach $D.PRODUCT_TYPE.D|default:[] as $categoryId => $category}
 				{category_fields categoryId=$categoryId}
 			{/foreach}
 			{foreach $D.R.CategoryDraft.D|default:[] as $categoryId => $category}
-				{if !isset($D.CATEGORY.D[$categoryId])}{category_fields categoryId=$categoryId}{/if}
+				{if !isset($D.PRODUCT_TYPE.D[$categoryId])}{category_fields categoryId=$categoryId}{/if}
+			{/foreach}
+		</div>
+		<div id="categoryArticleFields">
+			{foreach $D.ARTICLE.D|default:[] as $articleId => $article}
+				{if !isset($article.ParentId) || $article.ParentId === ''}
+					<div data-article-fields="{$articleId|escape}">
+						{input p=['type' => 'hidden', 'name' => "D[ARTICLE][D][{$articleId}][ProductTypeId]", 'ischanged' => 1]}
+					</div>
+				{/if}
 			{/foreach}
 		</div>
 	</form>
 	{if $D.R.CategoryNewId|default:''}
 		<template id="categoryNewFields">{category_fields categoryId=$D.R.CategoryNewId}</template>
 	{/if}
-	<script type="application/json" id="categoryData">{json_encode($D.CATEGORY.D|default:[], 15) nofilter}</script>
+	<script type="application/json" id="categoryData">{json_encode($D.PRODUCT_TYPE.D|default:[], 15) nofilter}</script>
 	<script type="application/json" id="categoryDraft">{json_encode($D.R.CategoryDraft.D|default:[], 15) nofilter}</script>
+	<script type="application/json" id="categoryArticleDraft">{json_encode($D.R.CategoryArticleDraft.D|default:[], 15) nofilter}</script>
 	<script type="application/json" id="categoryAttributes">{json_encode($D.ATTRIBUTE.D|default:[], 15) nofilter}</script>
 	<div id="categoryLabels" hidden
 		data-open="{i18n key="category_open"}" data-new="{i18n key="category_new"}"
@@ -148,12 +172,59 @@
 		const initial = new Set(Object.keys(categories));
 		let selected = null, expanded = new Set(['main']), timestamp = Date.now(), dialogAction = '', dialogId = '', dialogSequence = 0;
 		const articleRows = document.querySelectorAll('#categoryArticleRows tr');
+		const navigation = document.getElementById('categoryNavigation');
+		const scrollFrame = navigation.closest('.inner-frame');
+		if (scrollFrame) {
+			new ResizeObserver(() => navigation.style.setProperty('--category-navigation-height', `${scrollFrame.clientHeight}px`)).observe(scrollFrame);
+		}
+		const articleFields = document.getElementById('categoryArticleFields');
+		const articleDraft = JSON.parse(document.getElementById('categoryArticleDraft').textContent);
 		const allArticles = document.getElementById('categoryAllArticles');
 		const filterArticles = () => {
 			articleRows.forEach(row => { row.hidden = selected !== null && row.dataset.articleCategory !== selected; });
 			allArticles.setAttribute('aria-pressed', String(selected === null));
 		};
 		fields.querySelectorAll('input').forEach(input => { input.disabled = true; });
+		articleFields.querySelectorAll('input').forEach(input => { input.disabled = true; });
+		let draggedArticle = null;
+		articleRows.forEach(row => {
+			const input = Array.from(articleFields.children).find(item => item.dataset.articleFields === row.dataset.articleId).querySelector('input');
+			const originalCategory = row.dataset.articleCategory;
+			const assign = categoryId => {
+				row.dataset.articleCategory = categoryId;
+				input.value = categoryId;
+				input.disabled = categoryId === originalCategory;
+			};
+			if (Object.hasOwn(articleDraft[row.dataset.articleId] || {}, 'ProductTypeId')) assign(String(articleDraft[row.dataset.articleId].ProductTypeId));
+			row.addEventListener('dragstart', event => {
+				draggedArticle = {row, assign};
+				event.dataTransfer.effectAllowed = 'move';
+				event.dataTransfer.setData('text/plain', row.dataset.articleId);
+			});
+			row.addEventListener('dragend', () => {
+				draggedArticle = null;
+				tree.querySelectorAll('[data-drop]').forEach(item => item.removeAttribute('data-drop'));
+			});
+		});
+		tree.addEventListener('dragover', event => {
+			const target = event.target.closest('.fremeo-tree-row');
+			if (!draggedArticle || !target || !tree.contains(target)) return;
+			event.preventDefault();
+			event.dataTransfer.dropEffect = 'move';
+			target.dataset.drop = 'true';
+		});
+		tree.addEventListener('dragleave', event => {
+			const target = event.target.closest('.fremeo-tree-row');
+			if (target && !target.contains(event.relatedTarget)) target.removeAttribute('data-drop');
+		});
+		tree.addEventListener('drop', event => {
+			const target = event.target.closest('.fremeo-tree-row');
+			if (!draggedArticle || !target || !tree.contains(target)) return;
+			event.preventDefault();
+			target.removeAttribute('data-drop');
+			draggedArticle.assign(target.dataset.id);
+			filterArticles();
+		});
 		const title = id => categories[id].LANGUAGE?.D?.DE?.Title || id;
 		const parent = id => String(categories[id].ParentId || '');
 		const field = (id, index, value) => {

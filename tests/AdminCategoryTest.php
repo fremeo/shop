@@ -22,7 +22,7 @@ class AdminCategoryTest extends TestCase {
 		$db->registerPattern(require __DIR__ . '/../system/default/default.pattern.php');
 		$this->C->set('CData', $db, 'fremeo/shop');
 		$data = [
-			'CATEGORY' => ['D' => [
+			'PRODUCT_TYPE' => ['D' => [
 				'main' => ['Active' => 1, 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Main']]]],
 				'cars' => ['Active' => 1, 'ParentId' => 'main', 'ATTRIBUTE' => ['D' => ['doors' => ['Active' => 1]]]],
 				'sedan' => ['Active' => 1, 'ParentId' => 'cars', 'ATTRIBUTE' => ['D' => ['doors' => [
@@ -31,12 +31,12 @@ class AdminCategoryTest extends TestCase {
 				'other' => ['Active' => 1, 'ParentId' => 'main'],
 			]],
 			'ARTICLE' => ['D' => [
-				'a' => ['Active' => 1, 'CategoryId' => 'sedan', 'ATTRIBUTE' => ['D' => [
+				'a' => ['Active' => 1, 'ProductTypeId' => 'sedan', 'ATTRIBUTE' => ['D' => [
 					'Title' => ['ITEM' => ['D' => ['first' => ['PROPERTY' => ['D' => ['Title' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'Limousine <Test>']]]]]]]]]],
 				]]],
 				'uncategorized' => ['Active' => 1, 'ATTRIBUTE' => ['D' => ['Title' => ['ITEM' => ['D' => [0 => ['PROPERTY' => ['D' => ['Title' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'Ohne Kategorie']]]]]]]]]]]]],
-				'car' => ['Active' => 1, 'CategoryId' => 'cars'],
-				'variant' => ['Active' => 1, 'ParentId' => 'car', 'CategoryId' => 'sedan'],
+				'car' => ['Active' => 1, 'ProductTypeId' => 'cars'],
+				'variant' => ['Active' => 1, 'ParentId' => 'car', 'ProductTypeId' => 'sedan'],
 			]],
 			'ATTRIBUTE' => ['D' => [
 				'doors' => ['Active' => 1, 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Türen']]],
@@ -51,6 +51,13 @@ class AdminCategoryTest extends TestCase {
 		$data['ARTICLE']['D']['a']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['sku']['PROPERTY']['D'] = [
 			'Type' => ['Value' => 'Sku'], 'Value' => ['Value' => 'SKU <123>'],
 		];
+		$data['ARTICLE']['D']['a']['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D']['gallery']['PROPERTY']['D'] = [
+			'Role' => ['Value' => 'gallery'], 'FileId' => ['Value' => '["gallery-image"]'],
+		];
+		$data['ARTICLE']['D']['a']['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D']['main']['PROPERTY']['D'] = [
+			'Role' => ['Value' => 'main'], 'FileId' => ['Value' => '["image-first","image-second"]'],
+		];
+		$data['ARTICLE']['D']['car']['ATTRIBUTE']['D']['Image']['ITEM']['D'][0]['PROPERTY']['D']['FileId']['Value'] = 'single-image';
 		$data['ARTICLE']['D']['car']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D'][0]['PROPERTY']['D'] = [
 			'Type' => ['Value' => 'Sku'], 'Value' => ['Value' => '0'],
 		];
@@ -66,8 +73,8 @@ class AdminCategoryTest extends TestCase {
 		(new Filesystem())->remove($this->tmp);
 	}
 
-	private function save(array $changes, string $error = ''): void {
-		$data = ['ACTION' => 'save', 'CATEGORY' => ['D' => $changes]];
+	private function save(array $changes, string $error = '', array $articles = []): void {
+		$data = ['ACTION' => 'save', 'PRODUCT_TYPE' => ['D' => $changes], 'ARTICLE' => ['D' => $articles]];
 		$command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/fixtures/category-request.php')
 			. ' ' . escapeshellarg($this->tmp . '/data.db') . ' ' . escapeshellarg($this->tmp . '/cache.db')
 			. ' ' . escapeshellarg(base64_encode(json_encode($data, JSON_THROW_ON_ERROR)));
@@ -78,8 +85,8 @@ class AdminCategoryTest extends TestCase {
 
 	private function load(): array {
 		$D = [];
-		$F['CATEGORY']['LANGUAGE'] = [];
-		$F['CATEGORY']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
+		$F['PRODUCT_TYPE']['LANGUAGE'] = [];
+		$F['PRODUCT_TYPE']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
 		$F['ARTICLE'] = [];
 		$this->C['fremeo/shop']['CData']->get_object($D, $F);
 		return $D;
@@ -92,18 +99,18 @@ class AdminCategoryTest extends TestCase {
 			'other' => ['ParentId' => 'cars', 'Active' => '0'],
 		]);
 		$D = $this->load();
-		$this->assertSame('Shop', $D['CATEGORY']['D']['main']['LANGUAGE']['D']['DE']['Title']);
-		$this->assertSame('sedan', $D['CATEGORY']['D']['123']['ParentId']);
-		$this->assertSame('cars', $D['CATEGORY']['D']['other']['ParentId']);
-		$this->assertSame('0', (string)$D['CATEGORY']['D']['other']['Active']);
-		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['CategoryId']);
+		$this->assertSame('Shop', $D['PRODUCT_TYPE']['D']['main']['LANGUAGE']['D']['DE']['Title']);
+		$this->assertSame('sedan', $D['PRODUCT_TYPE']['D']['123']['ParentId']);
+		$this->assertSame('cars', $D['PRODUCT_TYPE']['D']['other']['ParentId']);
+		$this->assertSame('0', (string)$D['PRODUCT_TYPE']['D']['other']['Active']);
+		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['ProductTypeId']);
 	}
 
 	public function testRootCannotBeDeletedMovedOrDeactivated(): void {
 		foreach (['__DELETE__', null, ['Active' => -2], ['Active' => '0'], ['Active' => ''], ['ParentId' => 'cars']] as $change) {
 			$this->save(['main' => $change], 'root');
 		}
-		$this->assertSame('Main', $this->load()['CATEGORY']['D']['main']['LANGUAGE']['D']['DE']['Title']);
+		$this->assertSame('Main', $this->load()['PRODUCT_TYPE']['D']['main']['LANGUAGE']['D']['DE']['Title']);
 	}
 
 	public function testMissingParentAndCyclesAreRejectedWithoutWriting(): void {
@@ -115,7 +122,7 @@ class AdminCategoryTest extends TestCase {
 		] as $change) {
 			$this->save($change, 'hierarchy');
 		}
-		$this->assertSame('main', $this->load()['CATEGORY']['D']['cars']['ParentId']);
+		$this->assertSame('main', $this->load()['PRODUCT_TYPE']['D']['cars']['ParentId']);
 	}
 
 	public function testDeleteChecksChildrenAndArticles(): void {
@@ -123,45 +130,71 @@ class AdminCategoryTest extends TestCase {
 		$this->save(['sedan' => '__DELETE__'], 'articles');
 		$this->save(['other' => '__DELETE__']);
 		$D = $this->load();
-		$this->assertArrayNotHasKey('other', $D['CATEGORY']['D']);
-		$this->assertArrayHasKey('cars', $D['CATEGORY']['D']);
-		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['CategoryId']);
+		$this->assertArrayNotHasKey('other', $D['PRODUCT_TYPE']['D']);
+		$this->assertArrayHasKey('cars', $D['PRODUCT_TYPE']['D']);
+		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['ProductTypeId']);
+	}
+
+	public function testArticleAssignmentsCanBeSavedWithANewCategory(): void {
+		$this->save(['123' => ['Active' => '1', 'ParentId' => 'main']], '', [
+			'a' => ['ProductTypeId' => '123'],
+			'uncategorized' => ['ProductTypeId' => '123'],
+		]);
+		$D = $this->load();
+		$this->assertSame('main', $D['PRODUCT_TYPE']['D']['123']['ParentId']);
+		$this->assertSame('123', $D['ARTICLE']['D']['a']['ProductTypeId']);
+		$this->assertSame('123', $D['ARTICLE']['D']['uncategorized']['ProductTypeId']);
+		$this->assertSame('sedan', $D['ARTICLE']['D']['variant']['ProductTypeId']);
+	}
+
+	public function testDeleteChecksEffectiveArticleAssignmentsIncludingVariants(): void {
+		$this->save(['other' => '__DELETE__'], 'articles', ['uncategorized' => ['ProductTypeId' => 'other']]);
+		$this->save(['sedan' => '__DELETE__'], 'articles', ['a' => ['ProductTypeId' => 'other']]);
+		$D = $this->load();
+		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['ProductTypeId']);
+		$this->assertArrayHasKey('other', $D['PRODUCT_TYPE']['D']);
+
+		$this->save([], '', ['a' => ['ProductTypeId' => 'other']]);
+		$this->save(['other' => '__DELETE__'], '', ['a' => ['ProductTypeId' => 'cars']]);
+		$D = $this->load();
+		$this->assertArrayNotHasKey('other', $D['PRODUCT_TYPE']['D']);
+		$this->assertSame('cars', $D['ARTICLE']['D']['a']['ProductTypeId']);
 	}
 
 	public function testDeletingAnUnsavedCategoryDoesNotCreateIt(): void {
 		$this->save(['123456' => '__DELETE__']);
-		$this->assertArrayNotHasKey('123456', $this->load()['CATEGORY']['D']);
+		$this->assertArrayNotHasKey('123456', $this->load()['PRODUCT_TYPE']['D']);
 	}
 
 	public function testMovingAndRemovingAnAssignmentPreservesDescendantOverrides(): void {
 		$this->save(['sedan' => ['ParentId' => 'other']]);
 		$D = $this->load();
-		$this->assertSame('0', (string)$D['CATEGORY']['D']['sedan']['ATTRIBUTE']['D']['doors']['Active']);
+		$this->assertSame('0', (string)$D['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D']['doors']['Active']);
 		$this->save(['cars' => ['ATTRIBUTE' => ['D' => ['doors' => '__DELETE__']]]]);
 		$D = $this->load();
-		$this->assertArrayNotHasKey('doors', $D['CATEGORY']['D']['cars']['ATTRIBUTE']['D'] ?? []);
-		$this->assertSame('0', (string)$D['CATEGORY']['D']['sedan']['ATTRIBUTE']['D']['doors']['Active']);
+		$this->assertArrayNotHasKey('doors', $D['PRODUCT_TYPE']['D']['cars']['ATTRIBUTE']['D'] ?? []);
+		$this->assertSame('0', (string)$D['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D']['doors']['Active']);
 	}
 
 	public function testAttributeAssignmentAndActiveOverrideArePartialChanges(): void {
 		$this->save(['main' => ['ATTRIBUTE' => ['D' => ['title' => ['Active' => '1']]]]]);
 		$this->save(['sedan' => ['ATTRIBUTE' => ['D' => ['doors' => ['Active' => '1']]]]]);
 		$D = $this->load();
-		$this->assertSame('1', (string)$D['CATEGORY']['D']['main']['ATTRIBUTE']['D']['title']['Active']);
-		$this->assertSame('1', (string)$D['CATEGORY']['D']['sedan']['ATTRIBUTE']['D']['doors']['Active']);
-		$this->assertSame('4', $D['CATEGORY']['D']['sedan']['ATTRIBUTE']['D']['doors']['PROPERTY']['D']['count']['Enum']);
+		$this->assertSame('1', (string)$D['PRODUCT_TYPE']['D']['main']['ATTRIBUTE']['D']['title']['Active']);
+		$this->assertSame('1', (string)$D['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D']['doors']['Active']);
+		$this->assertSame('4', $D['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D']['doors']['PROPERTY']['D']['count']['Enum']);
 		$this->save(['sedan' => ['ATTRIBUTE' => ['D' => ['doors' => ['Active' => '']]]]]);
-		$doors = $this->load()['CATEGORY']['D']['sedan']['ATTRIBUTE']['D']['doors'];
+		$doors = $this->load()['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D']['doors'];
 		$this->assertArrayNotHasKey('Active', $doors);
 		$this->assertSame('4', $doors['PROPERTY']['D']['count']['Enum']);
-		$this->assertSame('1', (string)$D['CATEGORY']['D']['cars']['ATTRIBUTE']['D']['doors']['Active']);
+		$this->assertSame('1', (string)$D['PRODUCT_TYPE']['D']['cars']['ATTRIBUTE']['D']['doors']['Active']);
 		$this->save(['sedan' => ['ATTRIBUTE' => ['D' => ['doors' => '__DELETE__']]]]);
-		$this->assertArrayNotHasKey('doors', $this->load()['CATEGORY']['D']['sedan']['ATTRIBUTE']['D'] ?? []);
+		$this->assertArrayNotHasKey('doors', $this->load()['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D'] ?? []);
 	}
 
 	public function testDirectAssignmentWithoutActiveValueRemainsPresent(): void {
 		$this->save(['main' => ['ATTRIBUTE' => ['D' => ['title' => ['Active' => '']]]]]);
-		$this->assertArrayHasKey('title', $this->load()['CATEGORY']['D']['main']['ATTRIBUTE']['D']);
+		$this->assertArrayHasKey('title', $this->load()['PRODUCT_TYPE']['D']['main']['ATTRIBUTE']['D']);
 	}
 
 	public function testInactivePoolAttributeKeepsExistingCategoryAssignments(): void {
@@ -169,9 +202,9 @@ class AdminCategoryTest extends TestCase {
 		$this->C['fremeo/shop']['CData']->set_object($data);
 		$this->save(['cars' => ['LANGUAGE' => ['D' => ['DE' => ['Title' => 'Autos']]]]]);
 		$D = $this->load();
-		$this->assertSame('1', (string)$D['CATEGORY']['D']['cars']['ATTRIBUTE']['D']['doors']['Active']);
-		$this->assertSame('0', (string)$D['CATEGORY']['D']['sedan']['ATTRIBUTE']['D']['doors']['Active']);
-		$this->assertSame('4', $D['CATEGORY']['D']['sedan']['ATTRIBUTE']['D']['doors']['PROPERTY']['D']['count']['Enum']);
+		$this->assertSame('1', (string)$D['PRODUCT_TYPE']['D']['cars']['ATTRIBUTE']['D']['doors']['Active']);
+		$this->assertSame('0', (string)$D['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D']['doors']['Active']);
+		$this->assertSame('4', $D['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D']['doors']['PROPERTY']['D']['count']['Enum']);
 	}
 
 	public function testPropertyRequiredOverridesAndResetPreserveOtherFields(): void {
@@ -181,14 +214,14 @@ class AdminCategoryTest extends TestCase {
 		$this->save(['sedan' => ['ATTRIBUTE' => ['D' => ['doors' => [
 			'PROPERTY' => ['D' => ['count' => ['Required' => '0'], 'other' => ['Required' => '1']]],
 		]]]]]);
-		$doors = $this->load()['CATEGORY']['D']['sedan']['ATTRIBUTE']['D']['doors'];
+		$doors = $this->load()['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D']['doors'];
 		$this->assertSame('0', (string)$doors['PROPERTY']['D']['count']['Required']);
 		$this->assertSame('4', $doors['PROPERTY']['D']['count']['Enum']);
 		$this->assertSame('1', (string)$doors['PROPERTY']['D']['other']['Required']);
 		$this->save(['sedan' => ['ATTRIBUTE' => ['D' => ['doors' => [
 			'PROPERTY' => ['D' => ['count' => ['Required' => ''], 'other' => '__DELETE__']],
 		]]]]]);
-		$doors = $this->load()['CATEGORY']['D']['sedan']['ATTRIBUTE']['D']['doors'];
+		$doors = $this->load()['PRODUCT_TYPE']['D']['sedan']['ATTRIBUTE']['D']['doors'];
 		$this->assertArrayNotHasKey('Required', $doors['PROPERTY']['D']['count']);
 		$this->assertSame('4', $doors['PROPERTY']['D']['count']['Enum']);
 		$this->assertArrayNotHasKey('other', $doors['PROPERTY']['D']);
@@ -202,28 +235,47 @@ class AdminCategoryTest extends TestCase {
 		$F = ['PAGE' => [], 'SETTING' => []];
 		include __DIR__ . '/../system/admin__categorie.list.php';
 		$this->assertSame(['PAGE' => [], 'SETTING' => []], $F);
-		$this->assertSame('Main', $D['CATEGORY']['D']['main']['LANGUAGE']['D']['DE']['Title']);
-		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['CategoryId']);
+		$this->assertSame('Main', $D['PRODUCT_TYPE']['D']['main']['LANGUAGE']['D']['DE']['Title']);
+		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['ProductTypeId']);
 		$this->assertSame('Ohne Kategorie', $D['ARTICLE']['D']['uncategorized']['ATTRIBUTE']['D']['Title']['ITEM']['D'][0]['PROPERTY']['D']['Title']['LANGUAGE']['D']['DE']['Value']);
 		$this->assertSame('Limousine <Test>', $D['ARTICLE']['D']['a']['ATTRIBUTE']['D']['Title']['ITEM']['D']['first']['PROPERTY']['D']['Title']['LANGUAGE']['D']['DE']['Value']);
 		$this->assertSame('Sku', $D['ARTICLE']['D']['a']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['sku']['PROPERTY']['D']['Type']['Value']);
 		$this->assertSame('SKU <123>', $D['ARTICLE']['D']['a']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['sku']['PROPERTY']['D']['Value']['Value']);
+		$this->assertSame('["image-first","image-second"]', $D['ARTICLE']['D']['a']['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D']['main']['PROPERTY']['D']['FileId']['Value']);
+		$this->assertSame('image-first', $R['CategoryArticleImages']['a']);
+		$this->assertSame('single-image', $R['CategoryArticleImages']['car']);
+		$this->assertArrayNotHasKey('uncategorized', $R['CategoryArticleImages']);
+	}
+
+	public function testProductMediaUsesFirstAvailableImageWithoutMain(): void {
+		$data['ARTICLE']['D']['uncategorized']['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D']['gallery']['PROPERTY']['D'] = [
+			'Role' => ['Value' => 'gallery'], 'FileId' => ['Value' => '["gallery-image"]'],
+		];
+		$this->C['fremeo/shop']['CData']->set_object($data);
+		$C = $this->C;
+		$D = [];
+		$R = [];
+		$F = [];
+		include __DIR__ . '/../system/admin__categorie.list.php';
+		$this->assertSame('gallery-image', $R['CategoryArticleImages']['uncategorized']);
 	}
 
 	public function testRejectedChangesRemainAvailableAsDraft(): void {
 		$C = $this->C;
-		$D = ['ACTION' => 'save', 'CATEGORY' => ['D' => ['cars' => [
+		$D = ['ACTION' => 'save', 'PRODUCT_TYPE' => ['D' => ['cars' => [
 			'ParentId' => 'sedan', 'ATTRIBUTE' => ['D' => ['doors' => [
 				'PROPERTY' => ['D' => ['count' => ['Required' => '0']]],
 			]]],
-		]]]];
+		]]], 'ARTICLE' => ['D' => ['a' => ['ProductTypeId' => 'other']]]];
 		$R = [];
 		$F = [];
 		include __DIR__ . '/../system/admin__categorie.list.php';
 		$this->assertSame('hierarchy', $R['CategoryError']);
 		$this->assertSame('sedan', $R['CategoryDraft']['D']['cars']['ParentId']);
 		$this->assertSame('0', $R['CategoryDraft']['D']['cars']['ATTRIBUTE']['D']['doors']['PROPERTY']['D']['count']['Required']);
-		$this->assertSame('main', $D['CATEGORY']['D']['cars']['ParentId']);
+		$this->assertSame('main', $D['PRODUCT_TYPE']['D']['cars']['ParentId']);
+		$this->assertSame('other', $R['CategoryArticleDraft']['D']['a']['ProductTypeId']);
+		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['ProductTypeId']);
 		http_response_code(200);
 	}
 
@@ -267,6 +319,9 @@ class AdminCategoryTest extends TestCase {
 		$html = $smarty->fetch('extends:' . dirname(__DIR__) . '/system/template/admin__categorie.list.tpl|'
 			. __DIR__ . '/../../core/system/template/include/input.tpl');
 		$this->assertStringContainsString('id="categoryTree"', $html);
+		$this->assertStringContainsString('id="categoryNavigation"', $html);
+		$this->assertStringContainsString('position: sticky; top: 0; align-self: flex-start;', $html);
+		$this->assertStringContainsString('overflow-y: auto; overscroll-behavior: contain;', $html);
 		$this->assertStringContainsString("attributes[id].Section === 'ARTICLE' && Number(attributes[id].Active) === 1 && !ids.has(id)", $html);
 		$this->assertStringContainsString("attributes[attributeId]?.PROPERTY?.D?.[propertyId]?.Required ?? '0'", $html);
 		$this->assertStringContainsString('id="categoryForm"', $html);
@@ -292,48 +347,60 @@ class AdminCategoryTest extends TestCase {
 		$articles = [];
 		$titles = [];
 		$skus = [];
-		$this->assertSame(['ID', 'Artikelnummer', 'Titel', ''], array_map(
+		$this->assertSame(['ID', 'Bild', 'Artikelnummer', 'Titel', ''], array_map(
 			static fn ($header) => trim($header->textContent),
 			iterator_to_array($xpath->query('//*[@id="categoryArticleRows"]/ancestor::table/thead/tr/th'))
 		));
 		foreach ($rows as $row) {
 			$articles[trim($row->childNodes->item(1)->textContent)] = $row->getAttribute('data-article-category');
-			$skus[trim($row->childNodes->item(1)->textContent)] = trim($row->childNodes->item(3)->textContent);
-			$titles[trim($row->childNodes->item(1)->textContent)] = trim($row->childNodes->item(5)->textContent);
+			$skus[trim($row->childNodes->item(1)->textContent)] = trim($row->childNodes->item(5)->textContent);
+			$titles[trim($row->childNodes->item(1)->textContent)] = trim($row->childNodes->item(7)->textContent);
 			$this->assertFalse($row->hasAttribute('hidden'));
+			$this->assertSame('true', $row->getAttribute('draggable'));
 			$this->assertCount(1, $xpath->query('.//a[@aria-label and @title]/i[contains(@class, "fa-pen") and @aria-hidden="true"]', $row));
 		}
 		$this->assertEquals(['a' => 'sedan', 'uncategorized' => '', 'car' => 'cars'], $articles);
 		$this->assertEquals(['a' => 'SKU <123>', 'uncategorized' => '', 'car' => '0'], $skus);
 		$this->assertEquals(['a' => 'Limousine <Test>', 'uncategorized' => 'Ohne Kategorie', 'car' => ''], $titles);
+		$this->assertCount(1, $xpath->query('//*[@data-article-id="a"]//img[@src="file/image-first_50x50.jpg"]'));
+		$this->assertCount(1, $xpath->query('//*[@data-article-id="car"]//img[@src="file/single-image_50x50.jpg"]'));
+		$this->assertCount(0, $xpath->query('//*[@data-article-id="uncategorized"]//img'));
 		$this->assertStringContainsString('SKU &lt;123&gt;', $html);
 		$this->assertStringContainsString('Limousine &lt;Test&gt;', $html);
 		$this->assertCount(0, $xpath->query('//h1'));
+		foreach (['a', 'uncategorized', 'car'] as $id) {
+			$path = "D[ARTICLE][D][$id][ProductTypeId]";
+			$this->assertContains($path, $_SESSION['Security']['Map']);
+			$this->assertStringContainsString('name="SD[' . $security->getSecurityD($path) . ']"', $html);
+			$resolved = $security->resolveSecureData([$security->getSecurityD($path) => 'main']);
+			$this->assertSame('main', $resolved['ARTICLE']['D'][$id]['ProductTypeId']);
+		}
+		$this->assertNotContains('D[ARTICLE][D][variant][ProductTypeId]', $_SESSION['Security']['Map']);
 		foreach (['main', '123456'] as $id) {
 			foreach (['[Active]', '[ParentId]', '[LANGUAGE][D][DE][Title]', ''] as $suffix) {
-				$path = "D[CATEGORY][D][$id]$suffix";
+				$path = "D[PRODUCT_TYPE][D][$id]$suffix";
 				$this->assertContains($path, $_SESSION['Security']['Map']);
 				$this->assertStringContainsString('name="SD[' . $security->getSecurityD($path) . ']"', $html);
 			}
 			foreach (['doors', 'title'] as $attributeId) {
 				foreach (['[Active]', ''] as $suffix) {
-					$path = "D[CATEGORY][D][$id][ATTRIBUTE][D][$attributeId]$suffix";
+					$path = "D[PRODUCT_TYPE][D][$id][ATTRIBUTE][D][$attributeId]$suffix";
 					$this->assertContains($path, $_SESSION['Security']['Map']);
 					$this->assertStringContainsString('name="SD[' . $security->getSecurityD($path) . ']"', $html);
 				}
 				foreach (['[Required]', ''] as $suffix) {
-					$path = "D[CATEGORY][D][$id][ATTRIBUTE][D][doors][PROPERTY][D][count]$suffix";
+					$path = "D[PRODUCT_TYPE][D][$id][ATTRIBUTE][D][doors][PROPERTY][D][count]$suffix";
 					$this->assertContains($path, $_SESSION['Security']['Map']);
 					$this->assertStringContainsString('name="SD[' . $security->getSecurityD($path) . ']"', $html);
 				}
 			}
 		}
-		$resolved = $security->resolveSecureData([$security->getSecurityD('D[CATEGORY][D][123456][ParentId]') => 'main']);
-		$this->assertSame('main', $resolved['CATEGORY']['D']['123456']['ParentId']);
-		$resolved = $security->resolveSecureData([$security->getSecurityD('D[CATEGORY][D][123456][ATTRIBUTE][D][doors][Active]') => '0']);
-		$this->assertSame('0', $resolved['CATEGORY']['D']['123456']['ATTRIBUTE']['D']['doors']['Active']);
-		$resolved = $security->resolveSecureData([$security->getSecurityD('D[CATEGORY][D][123456][ATTRIBUTE][D][doors][PROPERTY][D][count][Required]') => '1']);
-		$this->assertSame('1', $resolved['CATEGORY']['D']['123456']['ATTRIBUTE']['D']['doors']['PROPERTY']['D']['count']['Required']);
+		$resolved = $security->resolveSecureData([$security->getSecurityD('D[PRODUCT_TYPE][D][123456][ParentId]') => 'main']);
+		$this->assertSame('main', $resolved['PRODUCT_TYPE']['D']['123456']['ParentId']);
+		$resolved = $security->resolveSecureData([$security->getSecurityD('D[PRODUCT_TYPE][D][123456][ATTRIBUTE][D][doors][Active]') => '0']);
+		$this->assertSame('0', $resolved['PRODUCT_TYPE']['D']['123456']['ATTRIBUTE']['D']['doors']['Active']);
+		$resolved = $security->resolveSecureData([$security->getSecurityD('D[PRODUCT_TYPE][D][123456][ATTRIBUTE][D][doors][PROPERTY][D][count][Required]') => '1']);
+		$this->assertSame('1', $resolved['PRODUCT_TYPE']['D']['123456']['ATTRIBUTE']['D']['doors']['PROPERTY']['D']['count']['Required']);
 	}
 
 	public function testDraftIdMustBeNumericAndNotInUse(): void {

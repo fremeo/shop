@@ -55,10 +55,23 @@ if($D['ARTICLE']['D']??null) {
 	$C['fremeo/shop']['CData']->get_object($D,$F2);
 }
 $R['ArticlePrices'] = [];
+require __DIR__ . '/article_helpers.php';
+unset($F['ARTICLE']);
+$F['PRODUCT_TYPE']['ATTRIBUTE']['PROPERTY'] = [];
+$F['LINK'] = [];
+$C['fremeo/shop']['CData']->get_object($D, $F);
+unset($F['PRODUCT_TYPE'], $F['LINK']);
+$R['ArticleListImages'] = [];
+$R['ArticleListUrls'] = [];
 $articlePrices = require __DIR__ . '/article_prices.php';
 foreach ($D['ARTICLE']['ParentId']['D']['']['ARTICLE']['D'] ?? [] as $id => $article) {
 	$variants = $D['ARTICLE']['ParentId']['D'][$id]['ARTICLE']['D'] ?? [];
+	$R['ArticleListImages'][$id] = $articleImages($article, [], $D['PRODUCT_TYPE']['D'] ?? []);
+	$R['ArticleListUrls'][$id] = $articleUrl($article, (string)$id, $D['LINK']['D'] ?? []);
+	foreach ($variants as $variantId => $variant) {
+		$R['ArticleListImages'][$variantId] = $articleImages($variant, $article, $D['PRODUCT_TYPE']['D'] ?? []);
+		$R['ArticleListUrls'][$variantId] = $articleUrl($variant, (string)$variantId, $D['LINK']['D'] ?? []);
+	}
 	$price = $articlePrices($article, $variants);
 	if ($price !== null) $R['ArticlePrices'][$id] = $price;
 }
-unset($F['ARTICLE']);

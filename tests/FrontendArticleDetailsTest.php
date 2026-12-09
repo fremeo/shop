@@ -13,6 +13,7 @@ class FrontendArticleDetailsTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\WithoutErrorHandler]
 	public function testDetailsAndVariantInheritance(): void {
 		$tmp = sys_get_temp_dir() . '/shop_article_details_' . bin2hex(random_bytes(6));
+		$session = $_SESSION ?? [];
 		mkdir($tmp);
 		try {
 			$C = new Container();
@@ -29,7 +30,7 @@ class FrontendArticleDetailsTest extends TestCase {
 			$core->registerPattern(require __DIR__ . '/../../core/system/default/default.global.pattern.php');
 			$C->set('CData', $core, 'fremeo/core');
 			$seed = [
-				'CATEGORY' => ['D' => [
+				'PRODUCT_TYPE' => ['D' => [
 					'root' => ['Active' => 1, 'ATTRIBUTE' => ['D' => ['Image' => ['PROPERTY' => ['D' => ['FileId' => ['EnumState' => 'append']]]]]]],
 					'leaf' => ['Active' => 1, 'ParentId' => 'root'],
 				]],
@@ -38,7 +39,7 @@ class FrontendArticleDetailsTest extends TestCase {
 					'Size' => ['LANGUAGE' => ['D' => ['DE' => ['Title' => 'Größe']]]],
 				]],
 				'ARTICLE' => ['D' => [
-					'parent' => ['Active' => 1, 'ParentId' => '', 'CategoryId' => 'leaf'],
+					'parent' => ['Active' => 1, 'ParentId' => '', 'ProductTypeId' => 'leaf'],
 					'red-small' => ['Active' => 1, 'ParentId' => 'parent'],
 					'red-large' => ['Active' => 1, 'ParentId' => 'parent'],
 					'blue-large' => ['Active' => 1, 'ParentId' => 'parent'],
@@ -80,7 +81,10 @@ class FrontendArticleDetailsTest extends TestCase {
 			] as $id => [$color, $size]) {
 				$put($id, 'Color', '0', 'Value', $color);
 				$put($id, 'Size', '0', 'Value', $size);
-				if ($id !== 'nourl') $put($id, 'Url', '0', 'Url', $id, true);
+				if ($id !== 'nourl') {
+					$put($id, 'Link', '0', 'LinkId', 'link-' . $id);
+					$seed['LINK']['D']['link-' . $id] = ['Active' => 1, 'FromURL' => $id];
+				}
 			}
 			$seed['ARTICLE']['D']['red-small']['ATTRIBUTE']['D']['Title']['LANGUAGE']['D']['DE']['Value'] = 'Alter Variantentitel';
 			$shop->set_object($seed);
@@ -102,12 +106,29 @@ class FrontendArticleDetailsTest extends TestCase {
 			$this->assertSame(['Color', 'Size'], array_keys($detail['groups']));
 			$this->assertSame(['Rot', 'S'], $detail['selected']);
 			$this->assertSame(['Rot', 'S'], $detail['variants'][0]['values']);
-			$this->assertCount(3, $detail['variants']);
+			$this->assertCount(4, $detail['variants']);
 			$this->assertArrayHasKey('Grün', $detail['groups']['Color']['values']);
 			$this->assertArrayHasKey('Gelb', $detail['groups']['Color']['values']);
+			$this->assertSame('?R[Page]=frontend__article.details&R[ModuleId]=fremeo/shop&R[ArticleId]=nourl', $detail['variants'][3]['url']);
 			$parent = $read('parent');
 			$this->assertSame('10,00', $parent['R']['ArticleDetail']['price']['current']);
 			$this->assertTrue($parent['R']['ArticleDetail']['price']['from']);
+
+			$media = ['PRODUCT_TYPE' => ['D' => ['root' => ['ATTRIBUTE' => ['D' => ['ProductMedia' => ['PROPERTY' => ['D' => [
+				'FileId' => ['EnumState' => 'append'],
+			]]]]]]]]];
+			$media['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D']['0']['PROPERTY']['D'] = [
+				'Role' => ['Value' => 'main'], 'FileId' => ['Value' => '["media-parent-a","media-parent-b"]'],
+			];
+			$media['ARTICLE']['D']['red-small']['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D']['0']['PROPERTY']['D']['FileId']['Value'] = '["media-own"]';
+			$media['ARTICLE']['D']['red-small']['VariantImageState'] = json_encode([
+				'ATTRIBUTE][D][ProductMedia][ITEM][D][0][PROPERTY][D][FileId][Value' => [
+					'own' => ['media-own'], 'hidden' => ['media-parent-a'], 'order' => ['media-parent-b', 'media-own'], 'mode' => 'append',
+				],
+			]);
+			$shop->set_object($media);
+			$this->assertSame(['media-parent-b', 'media-own'], $read('red-small')['R']['ArticleDetail']['images']);
+			$this->assertSame(['media-parent-a', 'media-parent-b'], $read('parent')['R']['ArticleDetail']['images']);
 
 			$D['C'] = $C;
 			$D['SESSION']['UserId'] = 'user';
@@ -132,7 +153,7 @@ class FrontendArticleDetailsTest extends TestCase {
 			$this->assertStringContainsString('variant-sku', $html);
 			$this->assertStringContainsString('file/father-b_500x500', $html);
 			$this->assertStringContainsString('UVP: 30,00', $html);
-			$this->assertStringContainsString('Aktionspreis: 10,00', $html);
+			$this->assertMatchesRegularExpression('/Aktionspreis: <\/span>.*?<span id="articleCurrentPrice">10,00<\/span>/s', $html);
 			$this->assertStringContainsString('name="' . $C['Security']->registerSecurityD('D[BasketQuantity]') . '"', $html);
 			$this->assertStringContainsString('value="addArticleToBasket"', $html);
 			$unavailable = $D;
@@ -156,7 +177,24 @@ class FrontendArticleDetailsTest extends TestCase {
 			$this->assertStringContainsString('<noscript>', $html);
 			$smarty->assign('D', $parent);
 			$parentHtml = $smarty->fetch($template);
-			$this->assertStringContainsString('ab 10,00', $parentHtml);
+			$this->assertMatchesRegularExpression('/ab <span id="articleCurrentPrice">10,00<\/span>/', $parentHtml);
+
+			$tier['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Price']['ITEM']['D']['tier']['PROPERTY']['D'] = [
+				'Type' => ['Value' => 'regular'], 'Amount' => ['Value' => '8'], 'MinQuantity' => ['Value' => '10'],
+			];
+			$shop->set_object($tier);
+			$_SESSION['OrderId'] = 'order';
+			$_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D']['red-small']['Stock'] = 9;
+			$tierView = $read('red-small');
+			$this->assertSame('8,00', $tierView['R']['ArticleDetail']['price']['current']);
+			$this->assertSame(9.0, $tierView['R']['ArticleDetail']['inBasket']);
+			$tierView['C'] = $C;
+			$tierView['MODULE'] = $D['MODULE'];
+			$smarty->assign('D', $tierView);
+			$tierHtml = $smarty->fetch($template);
+			$this->assertStringContainsString('Staffelpreise', $tierHtml);
+			$this->assertStringContainsString('10 Stück: 8,00 €', $tierHtml);
+			$this->assertStringContainsString('"inBasket":9', $tierHtml);
 
 			$legacy = [
 				'ARTICLE' => ['D' => [
@@ -185,7 +223,8 @@ class FrontendArticleDetailsTest extends TestCase {
 			]]];
 			foreach (['white' => 'weiß', 'black' => 'schwarz'] as $id => $color) {
 				$colors['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Color']['ITEM']['D'][0]['PROPERTY']['D']['Color']['LANGUAGE']['D']['DE']['Value'] = $color;
-				$colors['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Url']['ITEM']['D'][0]['PROPERTY']['D']['Url']['LANGUAGE']['D']['DE']['Value'] = $id;
+				$colors['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Link']['ITEM']['D'][0]['PROPERTY']['D']['LinkId']['Value'] = 'link-' . $id;
+				$colors['LINK']['D']['link-' . $id] = ['Active' => 1, 'FromURL' => $id];
 			}
 			$colors['ARTICLE']['D']['white']['ATTRIBUTE']['D']['Color']['LANGUAGE']['D']['DE']['Value'] = 'alter Wert';
 			$shop->set_object($colors);
@@ -194,6 +233,7 @@ class FrontendArticleDetailsTest extends TestCase {
 			$this->assertSame(['weiß'], $colorDetail['selected']);
 			$this->assertSame([['weiß'], ['schwarz']], array_column($colorDetail['variants'], 'values'));
 		} finally {
+			$_SESSION = $session;
 			if (isset($C)) unset($C['fremeo/shop']['CData'], $C['fremeo/core']['CData']);
 			unset($smarty, $D, $parent, $C, $shop, $core);
 			gc_collect_cycles();

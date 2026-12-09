@@ -18,22 +18,25 @@ $articleId = $R['Id'] ?? $D['_ID'] ?? $_GET['D']['_ID'] ?? null;
 if (is_string($articleId) || is_int($articleId)) {
 	$F['ARTICLE']['W'][0]['ID'] = $articleId;
 	$F['ARTICLE']['W'][1]['ParentId'] = $articleId;
-		$F['ARTICLE']['ATTRIBUTE']['ITEM']['PROPERTY']['LANGUAGE'] = [];
+	$F['ARTICLE']['ATTRIBUTE']['LANGUAGE'] = [];
+	$F['ARTICLE']['ATTRIBUTE']['ITEM']['PROPERTY']['LANGUAGE'] = [];
 	$F['ARTICLE']['STOCK'] = [];
 	$F['ARTICLE']['CUSTOMERGROUP'] = [];
 }
 $F['ATTRIBUTE']['LANGUAGE'] = [];
 $F['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
-$F['CATEGORY']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
+$F['PRODUCT_TYPE']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
 $F['SETTING'] = [];
 
 require __DIR__ . '/article_helpers.php';
 
+$deletedArticleLinks = [];
+$articleSaved = false;
 if (($D['ACTION'] ?? null) === 'save') {
 	$stored = [];
 	$C['fremeo/shop']['CData']->get_object($stored, $F);
 	$articles = $stored['ARTICLE']['D'] ?? [];
-	$categories = $stored['CATEGORY']['D'] ?? [];
+	$categories = $stored['PRODUCT_TYPE']['D'] ?? [];
 	$languages = array_filter(json_decode($stored['SETTING']['D']['Language']['Value'] ?? '{}', true) ?: ['DE' => ['Active' => 1]], static fn($lang) => !empty($lang['Active']));
 	$uploads = [];
 	$imageStates = [];
@@ -125,7 +128,8 @@ if (($D['ACTION'] ?? null) === 'save') {
 			foreach ($fileArticle['ATTRIBUTE']['D'] ?? [] as $attributeId => $fileAttribute) {
 				$pool = $stored['ATTRIBUTE']['D'][$attributeId] ?? [];
 				$assignment = $group[$attributeId] ?? [];
-				if (($group !== null && !isset($group[$attributeId])) || !($assignment['Active'] ?? $pool['Active'] ?? 0)) continue;
+				if ((($group !== null && !isset($group[$attributeId])) || !($assignment['Active'] ?? $pool['Active'] ?? 0))
+					&& !isset($before['ATTRIBUTE']['D'][$attributeId]) && !isset($parent['ATTRIBUTE']['D'][$attributeId])) continue;
 				$old = $before['ATTRIBUTE']['D'][$attributeId] ?? [];
 				$inherited = $parent['ATTRIBUTE']['D'][$attributeId] ?? [];
 				$inherits = !isset($old['ITEM']) && isset($inherited['ITEM']);
@@ -157,15 +161,47 @@ if (($D['ACTION'] ?? null) === 'save') {
 		foreach ($update['ATTRIBUTE']['D'] ?? [] as $attributeId => $change) {
 			$pool = $stored['ATTRIBUTE']['D'][$attributeId] ?? [];
 			$assignment = $group[$attributeId] ?? [];
-			if (!$pool && $group === null) continue;
-			if (!is_array($change) || ($group !== null && !isset($group[$attributeId])) || !($assignment['Active'] ?? $pool['Active'] ?? 0)
+			$existing = $before['ATTRIBUTE']['D'][$attributeId] ?? [];
+			if ($change === '__DELETE__' && isset($before['ATTRIBUTE']['D'][$attributeId])) {
+				if (!empty($before['ParentId']) && !empty($before['VariantImageState'])) {
+					$imageStates[$id] ??= json_decode($before['VariantImageState'], true) ?: [];
+					foreach (array_keys($imageStates[$id]) as $key) {
+						if (str_starts_with($key, "ATTRIBUTE][D][$attributeId][ITEM][D][")) unset($imageStates[$id][$key]);
+					}
+				}
+				continue;
+			}
+			if (!is_array($change) || (($group !== null && !isset($group[$attributeId])) || !($assignment['Active'] ?? $pool['Active'] ?? 0))
+				&& !isset($before['ATTRIBUTE']['D'][$attributeId]) && !isset($parent['ATTRIBUTE']['D'][$attributeId])
 				|| isset($change['PROPERTY']) || array_key_exists('Value', $change) || isset($change['LANGUAGE'])) {
 				$R['ArticleEditError'] = 'structure';
 				break 2;
 			}
-			$existing = $before['ATTRIBUTE']['D'][$attributeId] ?? [];
 			$rows = $existing['ITEM']['D'] ?? [];
 			$changes = $change['ITEM']['D'] ?? [];
+			if (!$pool) {
+				$oldRows = array_replace_recursive($parent['ATTRIBUTE']['D'][$attributeId]['ITEM']['D'] ?? [], $rows);
+				foreach ($changes as $itemId => $item) {
+					if (!is_array($item) || !isset($oldRows[$itemId])) {
+						$R['ArticleEditError'] = 'structure';
+						break 3;
+					}
+					foreach ($item['PROPERTY']['D'] ?? [] as $propertyId => $property) {
+						$oldProperty = $oldRows[$itemId]['PROPERTY']['D'][$propertyId] ?? null;
+						if (!is_array($property) || !is_array($oldProperty)
+							|| (array_key_exists('Value', $property) && !array_key_exists('Value', $oldProperty))) {
+							$R['ArticleEditError'] = 'structure';
+							break 4;
+						}
+						foreach ($property['LANGUAGE']['D'] ?? [] as $lang => $entry) {
+							if (!isset($oldProperty['LANGUAGE']['D'][$lang]) || !array_key_exists('Value', $oldProperty['LANGUAGE']['D'][$lang])) {
+								$R['ArticleEditError'] = 'structure';
+								break 5;
+							}
+						}
+					}
+				}
+			}
 			if (isset($change['ITEM'])) {
 				$ids = array_fill_keys(array_keys($rows), true);
 				$parentRows = $parent['ATTRIBUTE']['D'][$attributeId]['ITEM']['D'] ?? [];
@@ -251,14 +287,77 @@ if (($D['ACTION'] ?? null) === 'save') {
 	}
 	if (empty($R['ArticleEditError'])) {
 		foreach ($imageStates as $id => $state) $D['ARTICLE']['D'][$id]['VariantImageState'] = json_encode($state);
+		foreach ($D['ARTICLE']['D'] ?? [] as $id => $update) {
+			$change = $update['ATTRIBUTE']['D']['Link'] ?? null;
+			foreach ($articles[$id]['ATTRIBUTE']['D']['Link']['ITEM']['D'] ?? [] as $itemId => $item) {
+				$itemChange = is_array($change) ? ($change['ITEM']['D'][$itemId] ?? null) : null;
+				$valueChange = is_array($itemChange) ? ($itemChange['PROPERTY']['D']['LinkId'] ?? null) : null;
+				if ($change === '__DELETE__' || $itemChange === '__DELETE__' || $valueChange === '__DELETE__'
+					|| (is_array($valueChange) && in_array($valueChange['Value'] ?? null, ['', '__DELETE__'], true))) {
+					$linkId = $item['PROPERTY']['D']['LinkId']['Value'] ?? '';
+					if ($linkId !== '') $deletedArticleLinks[$id][] = $linkId;
+				}
+			}
+		}
 		$C['fremeo/shop']['CData']->set_object($D);
+		$articleSaved = true;
 	} else {
 		http_response_code(422);
 	}
 	unset($D['ARTICLE']);
 }
 $C['fremeo/shop']['CData']->get_object($D, $F);
-unset($F['ARTICLE'], $F['ATTRIBUTE'], $F['CATEGORY']);
+if ($articleSaved) {
+	$linkService = $C['fremeo/shop']['Link'];
+	$removedLinks = [];
+	foreach ($deletedArticleLinks as $id => $ids) {
+		$remaining = [];
+		foreach ($D['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Link']['ITEM']['D'] ?? [] as $item) {
+			$remaining[] = $item['PROPERTY']['D']['LinkId']['Value'] ?? '';
+		}
+		$removedLinks = array_merge($removedLinks, array_diff($ids, $remaining));
+	}
+	if ($removedLinks) $linkService->deleteById(array_values(array_unique($removedLinks)));
+
+	$entries = [];
+	$itemIds = [];
+	foreach ($D['ARTICLE']['D'] ?? [] as $id => $article) {
+		$items = $article['ATTRIBUTE']['D']['Link']['ITEM']['D'] ?? [];
+		foreach ($items as $item) {
+			if (($item['PROPERTY']['D']['LinkId']['Value'] ?? '') !== '') continue 2;
+		}
+		$title = $articleValue($article, 'Title', 'Title', true);
+		$parent = $D['ARTICLE']['D'][$article['ParentId'] ?? ''] ?? [];
+		if ($title === '' && $parent) {
+			$title = $articleValue($parent, 'Title', 'Title', true);
+			if ($title !== '') {
+				$groups = explode('|', $articleValue($parent, 'VarianteGroup', 'VarianteGroup'));
+				foreach ($groups as $group) {
+					$group = trim($group);
+					if ($group === '') continue;
+					$value = $articleVariantValue($article, $parent, $group);
+					if ($value !== '') $title .= ' ' . $value;
+				}
+			}
+		}
+		$seo = $linkService->normalize($title);
+		if ($seo === '') continue;
+		$entries[$id] = ['SeoURL' => $seo, 'Page' => 'frontend__article.details',
+			'ModuleId' => 'fremeo/shop', 'Param' => ['R' => ['ArticleId' => $id]]];
+		$itemIds[$id] = array_key_first($items) ?? 0;
+	}
+	if ($entries) {
+		$links = $linkService->create($entries);
+		$update = [];
+		foreach ($links as $id => $link) {
+			$itemId = $itemIds[$id];
+			$update['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Link']['ITEM']['D'][$itemId]['PROPERTY']['D']['LinkId']['Value'] = $link['LinkId'];
+			$D['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Link']['ITEM']['D'][$itemId]['PROPERTY']['D']['LinkId']['Value'] = $link['LinkId'];
+		}
+		$C['fremeo/shop']['CData']->set_object($update);
+	}
+}
+unset($F['ARTICLE'], $F['ATTRIBUTE'], $F['PRODUCT_TYPE']);
 $R['ArticleAssignments'] = [];
 $R['ArticleAttributes'] = [];
 $articleTitleOrder = new \Collator('de');
@@ -266,9 +365,13 @@ $viewArticles = $D['ARTICLE']['D'] ?? [];
 if (($R['ACTION'] ?? null) === 'new') $viewArticles[$D['_ID']] ??= [];
 foreach ($viewArticles as $id => $article) {
 	$parent = $D['ARTICLE']['D'][$article['ParentId'] ?? ''] ?? [];
-	$assignments = $articleGroup(array_replace($parent, $article), $D['CATEGORY']['D'] ?? []);
+	$assignments = $articleGroup(array_replace($parent, $article), $D['PRODUCT_TYPE']['D'] ?? []);
 	$R['ArticleAssignments'][$id] = $assignments;
-	$attributes = $D['ATTRIBUTE']['D'] ?? [];
+	$pool = $D['ATTRIBUTE']['D'] ?? [];
+	$attributes = array_intersect_key($pool, $assignments ?? []);
+	foreach (array_unique([...array_keys($parent['ATTRIBUTE']['D'] ?? []), ...array_keys($article['ATTRIBUTE']['D'] ?? [])]) as $attributeId) {
+		$attributes[$attributeId] = $pool[$attributeId] ?? ['_Missing' => true];
+	}
 	uksort($attributes, static function ($a, $b) use ($assignments, $attributes, $articleTitleOrder) {
 		$first = $assignments[$a]['Sort'] ?? $attributes[$a]['Sort'] ?? null;
 		$second = $assignments[$b]['Sort'] ?? $attributes[$b]['Sort'] ?? null;

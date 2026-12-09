@@ -25,9 +25,9 @@ class FrontendArticleListTest extends TestCase {
 			$core = new CData(['DB' => ['FILENAME' => $tmp . '/core.db', 'FILENAME_C' => $tmp . '/core-cache.db']]);
 			$core->registerPattern(require __DIR__ . '/../../core/system/default/default.global.pattern.php');
 			$seed['ARTICLE']['D'] = [
-				'parent' => ['Active' => 1, 'ParentId' => '', 'CategoryId' => 'cat1'],
+				'parent' => ['Active' => 1, 'ParentId' => '', 'ProductTypeId' => 'cat1'],
 				'variant' => ['Active' => 1, 'ParentId' => 'parent'],
-				'single' => ['Active' => 1, 'ParentId' => '', 'CategoryId' => 'cat2'],
+				'single' => ['Active' => 1, 'ParentId' => '', 'ProductTypeId' => 'cat2'],
 				'inactive' => ['Active' => 0, 'ParentId' => ''],
 				'inactive-child' => ['Active' => 0, 'ParentId' => 'parent'],
 			];
@@ -37,6 +37,14 @@ class FrontendArticleListTest extends TestCase {
 			}
 			$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Description']['ITEM']['D'][0]['PROPERTY']['D']['Description']['LANGUAGE']['D']['DE']['Value'] = 'Nurbeschreibung';
 			$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Title']['ITEM']['D'][0]['PROPERTY']['D']['Title']['LANGUAGE']['D']['EN']['Value'] = 'Englishonly';
+			$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D']['main']['PROPERTY']['D'] = [
+				'Role' => ['Value' => 'main'], 'FileId' => ['Value' => '["parent-image"]'],
+			];
+			$seed['ARTICLE']['D']['variant']['ATTRIBUTE']['D']['ProductMedia']['ITEM']['D']['main']['PROPERTY']['D']['FileId']['Value'] = '["variant-image"]';
+			$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Url']['ITEM']['D'][0]['PROPERTY']['D']['Url']['LANGUAGE']['D']['DE']['Value'] = 'artikel-url?x=1&y=2';
+			$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Link']['ITEM']['D'][0]['PROPERTY']['D']['LinkId']['Value'] = 'parent-link';
+			$seed['LINK']['D']['parent-link'] = ['Active' => 1, 'FromURL' => 'artikel-url?x=1&y=2'];
+			$seed['PRODUCT_TYPE']['D']['cat1']['ATTRIBUTE']['D']['ProductMedia']['PROPERTY']['D']['FileId']['EnumState'] = 'append';
 			$shop->set_object($seed);
 			$_SESSION['D']['_ARTICLE']['STEP'] = 1;
 			$run = function (string $search, array $where = []) use ($C, $core): array {
@@ -52,7 +60,14 @@ class FrontendArticleListTest extends TestCase {
 			$this->assertCount(1, $run('')['ARTICLE']['ParentId']['D']['']['ARTICLE']['D']);
 			$this->assertSame(['single'], array_keys($run('Leuchte')['ARTICLE']['ParentId']['D']['']['ARTICLE']['D']));
 			$this->assertSame(['parent'], array_keys($run('GRÜNE VARIANTE')['ARTICLE']['ParentId']['D']['']['ARTICLE']['D']));
-			$this->assertSame(['parent'], array_keys($run('Grüne', [['CategoryId' => 'cat1']])['ARTICLE']['ParentId']['D']['']['ARTICLE']['D']));
+			$images = $run('GRÜNE VARIANTE')['R']['ArticleListImages'];
+			$this->assertSame(['parent-image'], $images['parent']);
+			$this->assertSame(['variant-image', 'parent-image'], $images['variant']);
+			$urls = $run('GRÜNE VARIANTE')['R']['ArticleListUrls'];
+			$this->assertSame('artikel-url?x=1&y=2', $urls['parent']);
+			$this->assertSame('?R[Page]=frontend__article.details&R[ModuleId]=fremeo/shop&R[ArticleId]=variant', $urls['variant']);
+			$this->assertSame('?R[Page]=frontend__article.details&R[ModuleId]=fremeo/shop&R[ArticleId]=single', $run('Leuchte')['R']['ArticleListUrls']['single']);
+			$this->assertSame(['parent'], array_keys($run('Grüne', [['ProductTypeId' => 'cat1']])['ARTICLE']['ParentId']['D']['']['ARTICLE']['D']));
 			$this->assertSame(['single'], array_keys($run('Grüne', [['ID' => 'single']])['ARTICLE']['ParentId']['D']['']['ARTICLE']['D']));
 			foreach (['Nurbeschreibung', 'Englishonly', 'Geheimtreffer', '%_', 'nichts vorhanden'] as $search) {
 				$this->assertEmpty($run($search)['ARTICLE']['ParentId']['D']['']['ARTICLE']['D'] ?? []);
@@ -85,12 +100,16 @@ class FrontendArticleListTest extends TestCase {
 							'Title' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'Artikel']]]],
 						]],
 					]]]],
-					'test' => ['ARTICLE' => ['D' => []]],
+					'test' => ['ARTICLE' => ['D' => ['variant' => [
+						'ATTRIBUTE' => ['D' => [
+							'Url' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => '/variant']]]],
+						]],
+					]]]],
 				]]],
 				'_ARTICLE' => ['STEP' => 10],
 				'SEO_URL' => '/',
 				'SESSION' => ['UserId' => 'user', 'AccountId' => 'account'],
-				'R' => ['ArticleSearch' => '"><script>alert(1)</script>', 'ArticlePrices' => ['test' => ['rrp' => null, 'regular' => null, 'sale' => false, 'from' => false, 'current' => '12,00']]],
+				'R' => ['ArticleListImages' => ['test' => ['main-image'], 'variant' => ['variant-image']], 'ArticleListUrls' => ['test' => '/article?x=1&y=2', 'variant' => '/variant'], 'ArticleSearch' => '"><script>alert(1)</script>', 'ArticlePrices' => ['test' => ['rrp' => null, 'regular' => null, 'sale' => false, 'from' => false, 'current' => '12,00']]],
 			]);
 			$html = $smarty->fetch(__DIR__ . '/../system/template/frontend__article.list.tpl');
 			$document = new \DOMDocument();
@@ -98,6 +117,11 @@ class FrontendArticleListTest extends TestCase {
 			$xpath = new \DOMXPath($document);
 			$footer = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " card-footer ")]')->item(0);
 			$this->assertNotNull($footer);
+			$this->assertCount(1, $xpath->query('//img[@src="file/main-image_300x300.jpg"]'));
+			$this->assertCount(1, $xpath->query('//img[@src="file/variant-image_100x100.jpg"]'));
+			$this->assertCount(1, $xpath->query('//a[@href="/article?x=1&y=2"]/picture/img[@src="file/main-image_300x300.jpg"]'));
+			$this->assertSame('/article?x=1&y=2', $xpath->query('.//a[contains(concat(" ", normalize-space(@class), " "), " btn-primary ")]', $footer)->item(0)->getAttribute('href'));
+			$this->assertCount(1, $xpath->query('//a[@href="/variant"]/picture/img[@src="file/variant-image_100x100.jpg"]'));
 			$this->assertStringContainsString('bg-body', $footer->getAttribute('class'));
 			$this->assertStringNotContainsString('bg-white', $footer->getAttribute('class'));
 			$this->assertCount(1, $xpath->query('.//span[contains(concat(" ", normalize-space(@class), " "), " text-body ") and contains(., "12")]', $footer));

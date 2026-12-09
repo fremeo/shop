@@ -323,13 +323,15 @@ class AccountMemoTest extends TestCase {
 		$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['0']['PROPERTY']['D']['Type']['Value'] = 'Sku';
 		$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['0']['PROPERTY']['D']['Value']['Value'] = 'PARENT';
 		$seed['ARTICLE']['D']['item']['ParentId'] = 'parent';
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Link']['ITEM']['D'][0]['PROPERTY']['D']['LinkId']['Value'] = 'item-link';
+		$seed['LINK']['D']['item-link'] = ['Active' => 1, 'FromURL' => 'artikel-item'];
 		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['0']['PROPERTY']['D']['Value']['Value'] = 'SKU<&>';
 		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Image']['ITEM']['D']['0']['PROPERTY']['D']['FileId']['Value'] = '["picture"]';
 		$this->C['fremeo/shop']['CData']->set_object($seed);
 		$data = $this->page(['ACTION' => 'addMemo', 'ArticleId' => 'item']);
 		$this->assertGreaterThan(1, count($data['R']['MemoPage']['Accounts']));
 		$this->assertSame(['title' => '<Artikel>', 'sku' => 'SKU<&>', 'image' => 'picture',
-			'url' => '?R[Page]=frontend__article.details&R[ModuleId]=fremeo/shop&R[ArticleId]=item'], $data['R']['MemoPage']['Articles']['item']);
+			'url' => 'artikel-item'], $data['R']['MemoPage']['Articles']['item']);
 		$id = (string)array_key_first($data['ACCOUNT']['D']['company']['MEMO']['D']);
 		$session = $_SESSION;
 		$this->C->set('Security', new Security());

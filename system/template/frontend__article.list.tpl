@@ -93,13 +93,12 @@
 					{if $D.R.ArticlePrices[$kART].sale|default:false}<div class="position-absolute top-1 start-1">
 						<span class="badge bg-danger">{i18n key="article_list_sale_badge"}</span>
 					</div>{/if}
-					<a href="{$ART.ATTRIBUTE.D['Url'].LANGUAGE.D['DE'].Value}">
-						{$Pics = json_decode($ART.ATTRIBUTE.D['Image'].Value,true)}
-						{if $Pics[0]}
+					<a href="{$D.R.ArticleListUrls[$kART]|escape}">
+						{if $D.R.ArticleListImages[$kART][0]|default:''}
 							<picture> 
-								<source srcset="file/{$Pics[0]}_300x300.avif" type="image/avif"/>
-								<source srcset="file/{$Pics[0]}_300x300.webp" type="image/webp"/>
-								<img src="file/{$Pics[0]}_300x300.jpg" style="width:100%;image-rendering: pixelated;" alt="{$ART.ATTRIBUTE.D['Title'].LANGUAGE.D['DE'].Value}"/>
+								<source srcset="file/{$D.R.ArticleListImages[$kART][0]|escape}_300x300.avif" type="image/avif"/>
+								<source srcset="file/{$D.R.ArticleListImages[$kART][0]|escape}_300x300.webp" type="image/webp"/>
+								<img src="file/{$D.R.ArticleListImages[$kART][0]|escape}_300x300.jpg" style="width:100%;image-rendering: pixelated;" alt="{$articleTitle|escape}"/>
 							</picture>
 						{/if}
 					</a>
@@ -115,14 +114,15 @@
 									{$VTitle = "{$VTitle} {$VART.ATTRIBUTE.D[$VG].Value}"}
 								{/if}
 							{/foreach}
-							{$vPics = json_decode($VART.ATTRIBUTE.D['Image'].Value,true)}
-							<a href="{$VART.ATTRIBUTE.D['Url'].LANGUAGE.D['DE'].Value}" title="{$VTitle}">
+							{if $D.R.ArticleListImages[$kVART][0]|default:''}
+							<a href="{$D.R.ArticleListUrls[$kVART]|escape}" title="{$VTitle|escape}">
 								<picture> 
-									<source srcset="file/{$vPics[0]}_100x100.avif" type="image/avif"/>
-									<source srcset="file/{$vPics[0]}_100x100.webp" type="image/webp"/>
-									<img src="file/{$vPics[0]}_100x100.jpg" class="img-thumbnail" style="width:50px;" alt="{$VART.ATTRIBUTE.D['Title'].LANGUAGE.D['DE'].Value} - {$VTitle}"/>
+									<source srcset="file/{$D.R.ArticleListImages[$kVART][0]|escape}_100x100.avif" type="image/avif"/>
+									<source srcset="file/{$D.R.ArticleListImages[$kVART][0]|escape}_100x100.webp" type="image/webp"/>
+									<img src="file/{$D.R.ArticleListImages[$kVART][0]|escape}_100x100.jpg" class="img-thumbnail" style="width:50px;" alt="{$VART.ATTRIBUTE.D['Title'].LANGUAGE.D['DE'].Value|default:''|escape} - {$VTitle|escape}"/>
 								</picture>
 							</a>
+							{/if}
 							{/strip}
 						{/foreach}
 					</div>
@@ -153,7 +153,7 @@
 							{/if}
 						</div>
 						<div>
-							<a class="btn btn-primary btn-sm" href="{$ART.ATTRIBUTE.D['Url'].LANGUAGE.D['DE'].Value}">&#128270; View</a>
+							<a class="btn btn-primary btn-sm" href="{$D.R.ArticleListUrls[$kART]|escape}">&#128270; View</a>
 						</div>
 					</div>
 				</div>

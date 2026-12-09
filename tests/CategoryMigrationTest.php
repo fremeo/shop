@@ -17,6 +17,8 @@ class CategoryMigrationTest extends TestCase {
 		$db = new CData(['DB' => ['FILENAME' => $this->tmp . '/data.db', 'FILENAME_C' => $this->tmp . '/cache.db']]);
 		$db->registerPattern(require __DIR__ . '/../../core/system/default/default.global.pattern.php');
 		$db->registerPattern(require __DIR__ . '/../system/default/default.pattern.php');
+		$pattern = require __DIR__ . '/../system/default/default.pattern.php';
+		$db->registerPattern(['CATEGORY' => $pattern['PRODUCT_TYPE']]);
 		$this->C->set('CData', $db, 'fremeo/shop');
 	}
 
@@ -43,6 +45,65 @@ class CategoryMigrationTest extends TestCase {
 		$F['CATEGORY']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
 		$this->C['fremeo/shop']['CData']->get_object($D, $F);
 		return $D['CATEGORY']['D'] ?? [];
+	}
+
+	public function testProductTypeMigrationPreservesHierarchyAttributesAndArticleReferences(): void {
+		$db = $this->C['fremeo/shop']['CData'];
+		$db->registerPattern(['ARTICLE' => ['CategoryId' => ['Type' => 'id']]]);
+		$seed['CATEGORY']['D']['main'] = [
+			'Active' => 1,
+			'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Main']]],
+			'ATTRIBUTE' => ['D' => ['size' => [
+				'Sort' => '0',
+				'PROPERTY' => ['D' => ['unit' => ['Required' => '1', 'LANGUAGE' => ['D' => ['DE' => ['Enum' => '["cm"]']]]]]],
+			]]],
+		];
+		$seed['CATEGORY']['D']['child'] = ['Active' => '1', 'ParentId' => 'main'];
+		$seed['ARTICLE']['D']['article'] = ['Active' => '1', 'CategoryId' => 'child'];
+		$db->set_object($seed);
+		$D = ['C' => $this->C];
+		$migration = require __DIR__ . '/../system/migration/20261204111510_0.0.3_product_type.php';
+		$migration->up();
+		$F['PRODUCT_TYPE']['LANGUAGE'] = [];
+		$F['PRODUCT_TYPE']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
+		$F['CATEGORY']['LANGUAGE'] = [];
+		$F['CATEGORY']['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
+		$F['ARTICLE'] = [];
+		$result = [];
+		$db->get_object($result, $F);
+		$this->assertEmpty($result['CATEGORY']['D'] ?? []);
+		$this->assertSame('main', $result['PRODUCT_TYPE']['D']['child']['ParentId']);
+		$this->assertSame('0', (string)$result['PRODUCT_TYPE']['D']['main']['ATTRIBUTE']['D']['size']['Sort']);
+		$this->assertSame('["cm"]', $result['PRODUCT_TYPE']['D']['main']['ATTRIBUTE']['D']['size']['PROPERTY']['D']['unit']['LANGUAGE']['D']['DE']['Enum']);
+		$this->assertSame('child', $result['ARTICLE']['D']['article']['ProductTypeId']);
+		$this->assertArrayNotHasKey('CategoryId', $result['ARTICLE']['D']['article']);
+		$migration->down();
+		$result = [];
+		$db->get_object($result, $F);
+		$this->assertEmpty($result['PRODUCT_TYPE']['D'] ?? []);
+		$this->assertSame('main', $result['CATEGORY']['D']['child']['ParentId']);
+		$this->assertSame('child', $result['ARTICLE']['D']['article']['CategoryId']);
+		$this->assertArrayNotHasKey('ProductTypeId', $result['ARTICLE']['D']['article']);
+	}
+
+	public function testProductTypeMigrationRejectsExistingTargetWithoutOverwriting(): void {
+		$db = $this->C['fremeo/shop']['CData'];
+		$seed['CATEGORY']['D']['main'] = ['Active' => '1'];
+		$seed['PRODUCT_TYPE']['D']['existing'] = ['Active' => '1'];
+		$db->set_object($seed);
+		$D = ['C' => $this->C];
+		$migration = require __DIR__ . '/../system/migration/20261204111510_0.0.3_product_type.php';
+		try {
+			$migration->up();
+			$this->fail('Bestehende Zieldaten muessen die Migration abbrechen.');
+		} catch (\RuntimeException $error) {
+			$this->assertStringContainsString('PRODUCT_TYPE', $error->getMessage());
+		}
+		$this->assertArrayHasKey('main', $this->categories());
+		$filter['PRODUCT_TYPE'] = [];
+		$result = [];
+		$db->get_object($result, $filter);
+		$this->assertArrayHasKey('existing', $result['PRODUCT_TYPE']['D']);
 	}
 
 	public function testMigrationCreatesRootAndIsIdempotent(): void {

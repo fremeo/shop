@@ -159,9 +159,10 @@ if ($memoArticleIds) {
 	$F['ARTICLE']['W'][0]['ID'] = array_merge(array_values($memoArticleIds), $memoParentIds);
 	$F['ARTICLE']['ATTRIBUTE']['LANGUAGE'] = [];
 	$F['ARTICLE']['ATTRIBUTE']['ITEM']['PROPERTY']['LANGUAGE'] = [];
-	$F['CATEGORY']['ATTRIBUTE']['PROPERTY'] = [];
+	$F['PRODUCT_TYPE']['ATTRIBUTE']['PROPERTY'] = [];
+	$F['LINK'] = [];
 	$C['fremeo/shop']['CData']->get_object($D, $F);
-	unset($F['ARTICLE'], $F['CATEGORY']);
+	unset($F['ARTICLE'], $F['PRODUCT_TYPE'], $F['LINK']);
 	require __DIR__ . '/article_helpers.php';
 	foreach ($memoArticleIds as $id) {
 		$article = $D['ARTICLE']['D'][$id] ?? [];
@@ -175,13 +176,12 @@ if ($memoArticleIds) {
 			}
 		}
 		if ($sku === '') $sku = $articleValue($effective, 'Sku', 'Sku');
-		$images = $articleImages($article, $parent, $D['CATEGORY']['D'] ?? []);
+		$images = $articleImages($article, $parent, $D['PRODUCT_TYPE']['D'] ?? []);
 		$R['MemoPage']['Articles'][$id] = [
 			'title' => $articleValue($effective, 'Title', 'Title', true),
 			'sku' => $sku,
 			'image' => $images[0] ?? '',
-			'url' => $articleValue($article, 'Url', 'Url', true)
-				?: '?R[Page]=frontend__article.details&R[ModuleId]=fremeo/shop&R[ArticleId]=' . rawurlencode((string)$id),
+			'url' => $articleUrl($article, (string)$id, $D['LINK']['D'] ?? []),
 		];
 	}
 }

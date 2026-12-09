@@ -109,9 +109,19 @@
 					<div class="bg-body-tertiary rounded-2 p-2">
 					{if $D.R.ArticleDetail.price|default:null}
 						{if $D.R.ArticleDetail.price.rrp !== null}<div>{i18n key="article_list_rrp"}: {$D.R.ArticleDetail.price.rrp|escape} €</div>{/if}
-						{if $D.R.ArticleDetail.price.regular !== null}<div>{i18n key="article_list_regular"}: <span class="text-decoration-line-through">{$D.R.ArticleDetail.price.regular|escape} €</span></div>{/if}
-						<div class="fs-3">{if $D.R.ArticleDetail.price.sale}{i18n key="article_list_sale"}: {/if}{if $D.R.ArticleDetail.price.from}{i18n key="article_list_from"} {/if}{$D.R.ArticleDetail.price.current|escape} €</div>
+						<div id="articleRegularPrice" {if $D.R.ArticleDetail.price.regular === null}hidden{/if}>{i18n key="article_list_regular"}: <span class="text-decoration-line-through"><span id="articleRegularAmount">{$D.R.ArticleDetail.price.regular|escape}</span> €</span></div>
+						<div class="fs-3"><span id="articleSaleLabel" {if !$D.R.ArticleDetail.price.sale}hidden{/if}>{i18n key="article_list_sale"}: </span>{if $D.R.ArticleDetail.price.from}{i18n key="article_list_from"} {/if}<span id="articleCurrentPrice">{$D.R.ArticleDetail.price.current|escape}</span> €</div>
+					{elseif $D.R.ArticleDetail.priceSchedule.unitConflict|default:false}<div class="alert alert-warning" role="alert">{i18n key="article_price_unit_conflict"}</div>
 					{else}<a href="kontakt">{i18n key="article_details_price_request"}</a>{/if}
+						{if count($D.R.ArticleDetail.priceTiers|default:[]) > 1 && !$D.R.ArticleDetail.priceSchedule.unitConflict && $D.R.ArticleDetail.order.available|default:false}
+							<div class="mt-2"><strong>{i18n key="article_details_tier_prices"}</strong>
+								<ul class="mb-0">
+									{foreach $D.R.ArticleDetail.priceTiers as $tier}
+										<li>{i18n key="article_details_tier_from"} {$tier.minimum|escape} {if $D.R.ArticleDetail.priceSchedule.unit === 'st'}{i18n key="article_unit_piece"}{else}{$D.R.ArticleDetail.priceSchedule.unit|escape}{/if}: {$tier.formatted|escape} €</li>
+									{/foreach}
+								</ul>
+							</div>
+						{/if}
 						{if $D.R.BasketError|default:false}<div class="alert alert-danger mt-2" role="alert">{i18n key='article_details_basket_error'}</div>{/if}
 						{if $D.R.BasketAdded|default:false}<div class="alert alert-success mt-2" role="status">{i18n key='article_details_basket_added'}</div>{/if}
 						{if $D.R.ArticleDetail.order.available|default:false}
@@ -119,11 +129,41 @@
 								<label for="{md5('D[BasketQuantity]')}" class="form-label">{i18n key='article_details_quantity'}</label>
 								<div class="d-flex align-items-center flex-wrap gap-2">
 									{input p=['type'=>'number', 'name'=>'D[BasketQuantity]', 'value'=>$D.R.ArticleDetail.order.addMin, 'always_submit'=>1, 'required'=>1, 'min'=>$D.R.ArticleDetail.order.addMin, 'max'=>$D.R.ArticleDetail.order.addMax, 'step'=>$D.R.ArticleDetail.order.step, 'style'=>'width:5rem;']}
+									<span>{if $D.R.ArticleDetail.priceSchedule.unit === 'st'}{i18n key="article_unit_piece"}{else}{$D.R.ArticleDetail.priceSchedule.unit|escape}{/if}</span>
 									<input type="hidden" name="R[ArticleId]" value="{$kART|escape}">
 									<button type="submit" name="R[ACTION]" value="addArticleToBasket" class="btn btn-warning">
 										<i class="fas fa-shopping-basket" aria-hidden="true"></i> {i18n key='article_details_add_basket'}
 									</button>
 								</div>
+								<script type="application/json" id="articlePriceData">{json_encode(['entries' => $D.R.ArticleDetail.priceSchedule.entries, 'inBasket' => $D.R.ArticleDetail.inBasket], 15) nofilter}</script>
+								<script>
+								{literal}
+								(() => {
+									const input = document.getElementById('{/literal}{md5('D[BasketQuantity]')}{literal}');
+									const data = JSON.parse(document.getElementById('articlePriceData').textContent);
+									const current = document.getElementById('articleCurrentPrice');
+									const regular = document.getElementById('articleRegularPrice');
+									const regularAmount = document.getElementById('articleRegularAmount');
+									const saleLabel = document.getElementById('articleSaleLabel');
+									const format = value => value.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+									input.addEventListener('input', () => {
+										if (!input.validity.valid || input.value === '') return;
+										const quantity = Number(input.value) + data.inBasket;
+										const prices = {};
+										for (const entry of data.entries) {
+											if (entry.minimum <= quantity && (prices[entry.type] === undefined || entry.amount < prices[entry.type])) prices[entry.type] = entry.amount;
+										}
+										const sale = prices.sale !== undefined && (prices.regular === undefined || prices.sale <= prices.regular);
+										const amount = sale ? prices.sale : prices.regular;
+										if (amount === undefined) return;
+										current.textContent = format(amount);
+										saleLabel.hidden = !sale;
+										regular.hidden = !sale || prices.regular === undefined;
+										if (!regular.hidden) regularAmount.textContent = format(prices.regular);
+									});
+								})();
+								{/literal}
+								</script>
 							</div>
 						{else}
 							<div class="mt-2 text-body-secondary">{i18n key='article_details_not_orderable'}</div>

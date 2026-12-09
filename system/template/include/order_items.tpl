@@ -5,7 +5,7 @@
 			{foreach $items as $item}
 				<tr><td>{$item@iteration}</td><td class="text-break">{$item.Title|default:''|escape}</td><td class="text-break">{$item.Number|default:''|escape}</td>
 					<td class="text-end">{number_format((float)$item.Price, 2, ',', '.')} €</td>
-					<td class="text-end">{$item.Stock|escape}</td>
+					<td class="text-end">{$item.Stock|escape} {if $item.Unit|default:'' === 'st'}{i18n key='article_unit_piece'}{else}{$item.Unit|default:''|escape}{/if}</td>
 					<td class="text-end">{number_format(round((float)$item.Price * (float)$item.Stock, 2), 2, ',', '.')} €</td>
 				</tr>
 			{/foreach}

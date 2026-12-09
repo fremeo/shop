@@ -49,7 +49,7 @@
 	<div id="attributeConfig" hidden
 		data-name="{i18n key="attribute_name"}" data-description="{i18n key="attribute_description"}" data-active="{i18n key="attribute_active"}"
 		data-sort="{i18n key="attribute_sort"}" data-type="{i18n key="attribute_type"}" data-i18n="{i18n key="attribute_i18n"}" data-required="{i18n key="attribute_required"}"
-		data-min="{i18n key="attribute_item_min"}" data-max="{i18n key="attribute_item_max"}" data-enum="{i18n key="attribute_set_enum"}"
+		data-min="{i18n key="attribute_item_min"}" data-max="{i18n key="attribute_item_max"}" data-enum="{i18n key="attribute_enum"}"
 		data-edit="{i18n key="attribute_edit"}" data-delete="{i18n key="attribute_delete"}" data-confirm="{i18n key="attribute_delete_confirm"}"
 		data-error="{i18n key="attribute_error"}" data-id-hint="{i18n key="attribute_id_hint"}"></div>
 	<div id="attributeSectionConfig" hidden data-section="{i18n key='attribute_section'}" data-unsorted="{i18n key='attribute_unsorted'}"></div>

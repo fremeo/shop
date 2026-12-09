@@ -11,10 +11,10 @@ if(($D['SESSION']['BASKET']['ORDER']['D'][ ($D['SESSION']['OrderId']??null) ]['A
 	$F['ARTICLE']['ATTRIBUTE']['ITEM']['PROPERTY']['LANGUAGE'] = [];
 	#$F['ARTICLE']['STOCK'] = [];
 	$F['ARTICLE']['CUSTOMERGROUP'] = [];
-	$F['CATEGORY']['ATTRIBUTE']['PROPERTY'] = [];
+	$F['PRODUCT_TYPE']['ATTRIBUTE']['PROPERTY'] = [];
 	$C['fremeo/shop']['CData']->get_object($D, $F);
 	unset($F['ARTICLE']);
-	unset($F['CATEGORY']);
+	unset($F['PRODUCT_TYPE']);
 	$R['BasketItems'] = [];
 	$R['BasketSum'] = 0;
 	require __DIR__ . '/article_helpers.php';
@@ -36,7 +36,7 @@ if(($D['SESSION']['BASKET']['ORDER']['D'][ ($D['SESSION']['OrderId']??null) ]['A
 			if ($title !== '') break;
 		}
 		if ($title === '') $title = $effective['ATTRIBUTE']['D']['Title']['LANGUAGE']['D']['DE']['Value'] ?? '';
-		$images = $articleImages($article, $parent, $D['CATEGORY']['D'] ?? []);
+		$images = $articleImages($article, $parent, $D['PRODUCT_TYPE']['D'] ?? []);
 		$variantValues = [];
 		if ($parent) {
 			$groups = array_filter(array_map('trim', explode('|', $articleValue($parent, 'VarianteGroup', 'VarianteGroup'))), 'strlen');
@@ -45,7 +45,8 @@ if(($D['SESSION']['BASKET']['ORDER']['D'][ ($D['SESSION']['OrderId']??null) ]['A
 				if ($value !== '') $variantValues[] = $value;
 			}
 		}
-		$rules = $orderRules($article, $parent);
+		$quantity = is_numeric($entry['Stock'] ?? null) ? (float)$entry['Stock'] : 1;
+		$rules = $orderRules($article, $parent, false, $quantity);
 		$price = $rules['price'] ?? null;
 		$amount = $price === null ? null : (float)str_replace(',', '.', str_replace('.', '', $price['current']));
 		$sum = $amount === null || !is_numeric($entry['Stock'] ?? null) ? null : $amount * (float)$entry['Stock'];

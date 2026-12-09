@@ -1,4 +1,20 @@
+#0.0.3
+- Veraltete Attribut-Set-Verwaltung samt Navigation, seitenspezifischen Sprachtexten und Tests entfernt; bestehende Daten bleiben erhalten.
+~ isFilterable und isSpecial werden in der Attribut- und Produkttypverwaltung nicht gepflegt; Migrationstest auf ein unterstuetztes Feld angepasst.
+~ Kategorien als Produkttypen fuehren; CATEGORY und Artikelreferenzen verlustfrei migrieren.
++ Shop-Navigation verwalten, Produkttypen zuordnen und SEO-Links mit geerbtem Artikel-Filter erzeugen; Menuepunkte verschieben und per Sort-Feld ordnen.
+! Produkttyp-Zuordnung per Drag-and-drop durch passenden Kopiermodus korrigieren.
+
 #0.0.2
+~ Admin-Kategoriebaum beim Scrollen der Artikelliste sichtbar halten und bei Platzmangel separat scrollen.
++ Artikelbearbeitung erzeugt fehlende SEO-Links fuer Artikel und Varianten beim Speichern; geloeschte Artikel-Links werden ersetzt.
++ Artikel-Linkreferenzen aus bestehenden URLs und LINK-Zielen migrieren; Artikellinks und Variantenwahl ueber LinkId aufloesen.
++ Mengenabhaengige Normal- und Aktionspreise mit Staffelanzeige, Warenkorb- und Checkoutberechnung sowie Speicherung der Preiseinheit.
+! Artikel- und Variantenlinks der Frontend-Liste lesen die aktuelle URL oder verweisen direkt auf die passende Detailseite.
+! Admin- und Frontend-Artikellisten sowie Artikeldetails lesen ProductMedia-Bilder einschliesslich Variantenvererbung; Image bleibt Rueckfall.
+! Kategorie-Artikeltabelle zeigt das Hauptbild aus ProductMedia und verwendet Image als Rueckfall.
++ Kategorieverwaltung ordnet Hauptartikel per Drag-and-drop bestehenden und neuen Kategorien zu; Aenderungen werden gemeinsam gespeichert und beim Loeschschutz beruecksichtigt.
++ Artikelbearbeitung zeigt Kategorieattribute und markiert nicht zugewiesene oder geloeschte Bestandsattribute; gespeicherte Attributzweige lassen sich nach Bestaetigung beim Speichern entfernen.
 ~ Englische Sprachtexte fuer die Shop-Oberflaeche ergaenzt.
 ~ Kontoauswahl ohne feste Template-Routingfelder; unnoetige Composer-Abhaengigkeit von fremeo/frontend entfernt.
 ! Produktsuche behaelt die aktuelle SEO-Adresse und entfernt beim Leeren nur den Suchparameter.

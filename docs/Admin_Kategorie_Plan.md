@@ -1,10 +1,17 @@
 # Plan: Shop-Kategoriebaum und Attributvererbung
 
+Hinweis: Die bisherige Kategoriestruktur wird als Produkttyp-Hierarchie unter
+`PRODUCT_TYPE` gefuehrt; Artikel verwenden `ProductTypeId`. Die nachfolgenden
+historischen Begriffe Kategorie und Kategoriebaum bezeichnen diese Produkttypen.
+Eine Ausgabe des Baums in der Frontend-Navigation ist nicht mehr vorgesehen.
+
 ## Ziel und Abgrenzung
 
 Eine kompakte Kategorieverwaltung mit Ordnerbaum nach den Screenshots,
 Kategorieeinstellungen und vererbten Attributen im Shop planen. Der Baum
 liegt links, rechts steht eine nach Kategorie filterbare Artikelliste.
+Auf breiten Ansichten bleibt der Baum beim Scrollen der Artikelliste sichtbar;
+bei Platzmangel scrollt seine Box unabhaengig von der Artikelliste.
 Der Nutzer hat einen allgemeinen, wiederverwendbaren Tree und ein separates
 Kontextmenue in `fremeo/core` ausdruecklich beauftragt. Der Tree liegt in
 `system/template/include/tree.tpl` und wird am Ende von `input.tpl`
@@ -13,9 +20,10 @@ eingebunden; das Kontextmenue ist auch ausserhalb des Trees verwendbar.
 Beim Laden zeigt die Artikelliste alle Hauptartikel einschliesslich Artikeln
 ohne Kategorie. Eine Kategorie filtert auf direkt zugeordnete Hauptartikel;
 „Alle Artikel“ hebt den Filter auf. Varianten bleiben wie in der bisherigen
-Artikelliste ausgeschlossen. Artikelzuordnung und Artikelsuche in der
-Kategorieverwaltung bleiben zurueckgestellt. Die Artikelmaske wertet die
-Attributvererbung anhand der vorhandenen `CategoryId` aus.
+Artikelliste ausgeschlossen. Hauptartikel lassen sich per Drag-and-drop auf
+bestehende oder neue Kategorieentwuerfe zuordnen und gemeinsam speichern;
+die Artikelsuche bleibt zurueckgestellt. Die Artikelmaske wertet die
+Attributvererbung anhand der vorhandenen `ProductTypeId` aus.
 
 ## Kategorien und Navigation
 
@@ -30,8 +38,8 @@ Attributvererbung anhand der vorhandenen `CategoryId` aus.
   serverseitig verhindern.
 - Ausschliesslich Blattkategorien ohne direkt zugeordnete Artikel koennen
   geloescht werden. `main` ist unabhaengig davon geschuetzt. Die Pruefung
-  erfolgt auch serverseitig gegen den Bestand; bestehende Artikel werden
-  nicht veraendert.
+  erfolgt auch serverseitig gegen den Bestand und vorgemerkte Artikelzuordnungen;
+  Varianten mit eigener Kategorie bleiben beim Loeschschutz beruecksichtigt.
 - Geschwister im Browser anhand des aktuell angezeigten, sprachabhaengigen
   Namens sortieren; bei fehlendem Titel nach der angezeigten Ersatzbeschriftung.
   Kein Sortierfeld und keine gespeicherte manuelle Reihenfolge einfuehren.
@@ -92,13 +100,12 @@ Attributvererbung anhand der vorhandenen `CategoryId` aus.
   veraendern. Einfache Select-Attribute ohne Property hier nicht erweitern.
 - Die Kategorieverwaltung bietet weiterhin nur die bisher implementierten
   Property-Einstellungen an. Die Artikelmaske wertet vorhandene Overrides
-  einschliesslich `FieldType`, `I18n`, `EnumState` und Enum aus;
-  Attribut-Sets werden dort nicht mehr ausgewertet.
+  einschliesslich `FieldType`, `I18n`, `EnumState` und Enum aus.
 
 ## Technischer Ansatz und Aufgaben
 
 1. **Umsetzungsstand.** Der allgemeine Tree und das Kontextmenue sowie das
-   CATEGORY-Pattern und die Migration fuer `main` sind vorbereitet.
+   PRODUCT_TYPE-Pattern und die Migration fuer `main` sind vorbereitet.
    Die verlinkte Seite zeigt den Baum und verwaltet Kategorieentwuerfe fuer
    Anlage, Umbenennung, Aktivstatus, Verschieben und Loeschen. Sie prueft
    serverseitig den Schutz der Wurzel, die Elternhierarchie und
@@ -107,8 +114,9 @@ Attributvererbung anhand der vorhandenen `CategoryId` aus.
    und bietet lokale Aktivstatus-Overrides mit Ruecksetzen. Properties
    werden mit vererbtem und lokal ueberschreibbarem Pflichtstatus angezeigt.
    Standard- und Auswahlwerte der Properties sind noch offen. Rechts zeigt
-   die Seite Hauptartikel und filtert sie anhand ihrer vorhandenen CategoryId;
-   die Artikelzuordnung in der Kategorieverwaltung bleibt zurueckgestellt.
+   die Seite Hauptartikel und filtert sie anhand ihrer vorhandenen ProductTypeId;
+   Hauptartikel lassen sich per Drag-and-drop in bestehende und neue Kategorien
+   verschieben; die Zuordnung wird erst beim Seiten-Speichern dauerhaft.
    Die Artikelmaske wertet bestehende Kategorie- und Vorfahren-Overrides aus.
 2. **Allgemeiner Tree und Kontextmenue im Core.** Den Tree in
    `system/template/include/tree.tpl` implementieren und am Ende von
@@ -133,9 +141,9 @@ Attributvererbung anhand der vorhandenen `CategoryId` aus.
    Templatefunktionen auch bei mehrmaligem Laden und direkter Verwendung
    ausserhalb des Trees pruefen. Bestehende Eingabetypen unveraendert lassen.
    Core-Tests, Core-`CHANGELOG` und zutreffende Dokumentation pflegen.
-3. **Shop-Pattern und Migration.** Das vorhandene `CATEGORY`-Pattern in
+3. **Shop-Pattern und Migration.** Das vorhandene `PRODUCT_TYPE`-Pattern in
    `system/default/default.pattern.php` CData-konform korrigieren:
-   `LANGUAGE` und `ATTRIBUTE` unter `CATEGORY.D` einordnen und den inzwischen
+   `LANGUAGE` und `ATTRIBUTE` unter `PRODUCT_TYPE.D` einordnen und den inzwischen
    vorhandenen `ATTRIBUTE.D.PROPERTY`-Zweig samt Feldern erhalten. `Enum`
    und sprachabhaengiges `Enum` fuer die vereinbarten Werte verwenden;
    keine unnoetigen Felder, kein `Sort` und keine Breadcrumb-Befuellung.

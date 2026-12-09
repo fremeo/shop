@@ -56,25 +56,52 @@ return [
 		],
 	],
 
-	'CATEGORY' => [ #Taxonomie der Kategorien, z.B. Produktkategorien
+	'NAVIGATION_NODE' => [ # Navigationsknoten
 		'Active' => ['Type' => 'checkbox'],
-		'ParentId' => ['Type' => 'id', 'ForeignKey' => 1], # ID der übergeordneten Kategorie
+		'ParentId' => ['Type' => 'id', 'ForeignKey' => 1], # ID des übergeordneten Navigationsknotens
+		'Sort' => ['Type' => 'int'], # Sortierreihenfolge
+		'D' => [
+			'LANGUAGE' => [
+				'Title' => ['Type' => 'text'],
+				#'BreadcrumbTitle' => ['Type' => 'text'], # Titel der Vorfahren, ohne eigenen Titel
+				'LinkId' => ['Type' => 'id', 'ForeignKey' => 1], # ID des verlinkten Elements, z.B. eine Seite oder ein Artikel
+			],
+			# ASSIGNMENT
+			'PRODUCT_TYPE' => [ # Zuordnung zu einem Produkttyps
+				'Active' => ['Type' => 'checkbox'],
+			],/*
+			'ATTRIBUTE' => [ # Zuordnung zu einem Attribut
+				'Active' => ['Type' => 'checkbox'],
+				'OPERATION' => ['Type' => 'text'], # Operation für die Zuordnung, z.B. "include" oder "exclude"
+				'Value' => ['Type' => 'id', 'ForeignKey' => 1], # ID des zugeordneten Attributs
+			],
+			'ARTICLE' => [ # Zuordnung zu einem Artikel
+				'Active' => ['Type' => 'checkbox'],
+				'Exclude' => ['Type' => 'checkbox'], # Gibt an, ob der Artikel von der Zuordnung ausgeschlossen ist
+			],*/
+		],
+	],
+	'PRODUCT_TYPE' => [ # Hierarchie der Produkttypen
+		'Active' => ['Type' => 'checkbox'],
+		'ParentId' => ['Type' => 'id', 'ForeignKey' => 1], # ID des übergeordneten Produkttyps
 		'BreadcrumbIds' => ['Type' => 'text'], # z.B. "Id1|Id2" es wird nicht die eigene ID aufgenommen
 		'D' => [
 			'LANGUAGE' => [
-				'Title' => ['Type' => 'text'],	# z.B. "Kategorie-Titel"
-				'BreadcrumbTitle' => ['Type' => 'text'], # z.b. "ParentTitle1|Unter-KategorieTtiel2" es wird nicht eigener Title aufgenommen
+				'Title' => ['Type' => 'text'],	# z.B. Produkttyp-Titel
+				'BreadcrumbTitle' => ['Type' => 'text'], # Titel der Vorfahren, ohne eigenen Titel
 			],
 			'ATTRIBUTE' => [
 				'Active' => ['Type' => 'checkbox'],
 				'Sort' => ['Type' => 'int'], # Sortierreihenfolge
+				#'isFilterable' => ['Type' => 'checkbox'], # Gibt an, ob das Attribut als Filter in Listen verwendet werden kann
+				#'isSpecial' => ['Type' => 'checkbox'], # Ist ein spezielles Attribut dass nicht automatisch in Listing mit ausgegeben wird, z.b. Artikel Beschreibung
 				'ItemMin' => ['Type' => 'int'], # Mindestanzahl der Elemente wird vererbt an unter kategorien, wenn gesetzt überschreibt den wert von ober kategorie oder vom Attribute selbst
 				'ItemMax' => ['Type' => 'int'], # Höchstanzahl der Elemente wird vererbt an unter kategorien, wenn gesetzt überschreibt den wert von ober kategorie oder vom Attribute selbst
 				'D' => [
 					'PROPERTY' => [ # nur gültig, wenn StructureType 'object' oder 'collection' ist
 						'Active' => ['Type' => 'checkbox'],
 						'Required' => ['Type' => 'checkbox'],
-						'I18n' => ['Type' => 'checkbox'], # Internationalisierung aktivieren, erbt von Attribute oder von ober Kategorie
+						'I18n' => ['Type' => 'checkbox'], # Erbt vom Attribut oder uebergeordneten Produkttyp
 						'FieldType' => ['Type' => 'text', 'enum' => ['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput']],
 						'Enum' => ['Type' => 'json'], # vordefinierte Auswahl möglichkeiten
 						'EnumState' => ['Type' => 'text', 'Enum' => ['prepend', 'append', 'overwrite']], # Optional, nur wenn Enum werte gesetzt sind, muss hier definiert werden, wie sie behandelt werden sollen
@@ -88,8 +115,8 @@ return [
 			],
 		],
 	],
-
-	'ATTRIBUTE_SET' => [ # Todo: Veraltet soll nicht mehr genutzt werden. Die Atribute sollen an die Categorien hängen diese wiederum vererben sie an die Artikel.
+/*
+	'ATTRIBUTE_SET' => [ # Veraltet; Attribute werden ueber Produkttypen an Artikel vererbt.
 		'Active' => ['Type' => 'checkbox'],
 		'D' => [
 			'LANGUAGE' => [
@@ -126,15 +153,17 @@ return [
 			],
 		],
 	],
-
+*/
 
 	'ATTRIBUTE' => [
 		'Active' => ['Type' => 'checkbox'],
 		#Attribute können unter Artikel, Versandarten, Zahlungsarten, Lieferanten vorkommen. Markierung um die Attribute je sektion zu unterscheiden
 		'Section' => ['Type' => 'select', 'enum' => ['ARTICLE', 'SHIPPING', 'PAYMENT', 'SUPPLIER']], # z.B. 'article', 'shipping', 'payment', 'supplier'
 		'Sort' => ['Type' => 'number'],
-		'ItemMin' => ['Type' => 'int'], # Mindestanzahl der Elemente wird vererbt an Kategorien
-		'ItemMax' => ['Type' => 'int'], # Höchstanzahl der Elemente wird vererbt an Kategorien
+		#'isFilterable' => ['Type' => 'checkbox'], # Gibt an, ob das Attribut als Filter in Listen verwendet werden kann
+		#'isSpecial' => ['Type' => 'checkbox'], # Ist ein spezielles Attribut dass nicht automatisch in Listign mit ausgegeben wird, z.b. Artikel Beschreibung
+		'ItemMin' => ['Type' => 'int'], # Mindestanzahl der Elemente wird an Produkttypen vererbt
+		'ItemMax' => ['Type' => 'int'], # Höchstanzahl der Elemente wird an Produkttypen vererbt
 		#'FieldType' => ['Type' => 'text', 'enum' => ['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput']],
 		#'I18n' => ['Type' => 'checkbox'],
 		#'Enum' => ['Type' => 'json'], # eintrag als JSON-Array
@@ -145,7 +174,7 @@ return [
 				'Sort' => ['Type' => 'number'],
 				'Required' => ['Type' => 'checkbox'],
 				'FieldType' => ['Type' => 'text', 'enum' => ['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput']],
-				'I18n' => ['Type' => 'checkbox'], # Internationalisierung aktivieren vererbt an Kategorien
+				'I18n' => ['Type' => 'checkbox'], # Internationalisierung wird an Produkttypen vererbt
 				'Enum' => ['Type' => 'json'],
 				'D' => [
 					'LANGUAGE' => [ # Property Name z.B: value = 100, einheit = cm
@@ -163,7 +192,7 @@ return [
 	],
 	'ARTICLE' => [
 		'Active' => ['Type' => 'checkbox'],
-		'CategoryId' => ['Type' => 'id'],
+		'ProductTypeId' => ['Type' => 'id'],
 		#'AttributeSetId' => ['Type' => 'id'],
 		#'AttributeGroupId' => ['Type' => 'id'],
 		'ParentId' => ['Type' => 'id', 'ForeignKey' => 1],
@@ -297,6 +326,7 @@ return [
 					'Number' => ['Type' => 'text'],
 					'Title' => ['Type' => 'text'],
 					'Stock' => ['Type' => 'text'],
+					'Unit' => ['Type' => 'text'],
 					'Price' => ['Type' => 'text'],
 				],
 				'DELIVERY' => [

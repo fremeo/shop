@@ -78,7 +78,6 @@
 
 {function name="article_form" articleId="" article=[] parent=[] languages=[] attributes=[] variant=false}
 	{$path = "D[ARTICLE][D][{$articleId}]"}
-	{$scoped = isset($D.R.ArticleAssignments[$articleId])}
 	{$assignments = $D.R.ArticleAssignments[$articleId]|default:[]}
 	<h2 class="h6 mt-3">{if $variant}{i18n key="article_edit_variant"}{else}{i18n key="article_edit_id"}{/if}: {$articleId|escape}</h2>
 	<table class="table" data-article="{$articleId|escape}">
@@ -87,7 +86,11 @@
 			<tr><th scope="row">{i18n key="article_edit_active"}</th><td>{input p=['name' => "{$path}[Active]", 'type' => 'checkbox', 'value' => $article.Active|default:0]}</td></tr>
 			{foreach $attributes as $attributeId => $attribute}
 				{$assigned = $assignments[$attributeId]|default:[]}
-				{if (!$scoped || isset($assignments[$attributeId])) && ($assigned.Active|default:$attribute.Active|default:0)}
+				{$hasOwn = isset($article.ATTRIBUTE.D[$attributeId])}
+				{$hasParent = isset($parent.ATTRIBUTE.D[$attributeId])}
+				{$missing = $attribute._Missing|default:false}
+				{$exception = !isset($assignments[$attributeId]) || !($assigned.Active|default:$attribute.Active|default:0)}
+				{if (!$exception && !$missing) || $hasOwn || $hasParent}
 					{$properties = $attribute.PROPERTY.D|default:[]}
 					{$overrides = $assigned.PROPERTY.D|default:[]}
 					{$own = $article.ATTRIBUTE.D[$attributeId]|default:[]}
@@ -108,8 +111,30 @@
 					{/if}
 					{$attributePath = "{$path}[ATTRIBUTE][D][{$attributeId}]"}
 					<tr data-article-attribute="{$attributeId|escape}" data-inherited="{if $inherited}1{else}0{/if}">
-						<th scope="row" class="text-break" style="width:20%">{$attribute.LANGUAGE.D['DE'].Title|default:$attributeId|escape}</th>
+						<th scope="row" class="text-break" style="width:20%">
+							{if $missing}<span class="text-danger">{i18n key="article_edit_attribute_deleted"}</span>
+							{elseif $exception}{capture assign="unassignedHint"}{i18n key="article_edit_attribute_unassigned"}{/capture}<span class="text-warning" title="{$unassignedHint|escape}">{$attribute.LANGUAGE.D['DE'].Title|default:$attributeId|escape}</span>
+							{else}{$attribute.LANGUAGE.D['DE'].Title|default:$attributeId|escape}{/if}
+							{if $hasOwn}
+								{capture assign="deleteAttributeLabel"}{i18n key="article_edit_delete_attribute"}{/capture}
+								<div><input type="hidden" name="{$D.C.Security->registerSecurityD($attributePath)|escape}" value="__DELETE__" data-attribute-delete disabled>
+								<button type="button" class="btn btn-outline-danger btn-sm py-0 px-1" data-remove-attribute title="{$deleteAttributeLabel|escape}" aria-label="{$deleteAttributeLabel|escape}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></div>
+							{/if}
+						</th>
 						<td>
+							{if $missing}
+								{foreach $value.ITEM.D|default:[] as $itemId => $item}
+									{foreach $item.PROPERTY.D|default:[] as $propertyId => $property}
+										<div class="mb-2"><small>{$propertyId|escape}</small>
+											{if isset($property.Value)}{input p=['name' => "{$attributePath}[ITEM][D][{$itemId}][PROPERTY][D][{$propertyId}][Value]", 'type' => 'text', 'value' => $property.Value|escape]}{/if}
+											{foreach $property.LANGUAGE.D|default:[] as $lang => $entry}
+												<small>{$lang|escape}</small>
+												{input p=['name' => "{$attributePath}[ITEM][D][{$itemId}][PROPERTY][D][{$propertyId}][LANGUAGE][D][{$lang}][Value]", 'type' => 'text', 'value' => $entry.Value|default:''|escape]}
+											{/foreach}
+										</div>
+									{/foreach}
+								{/foreach}
+							{else}
 								<div data-items data-min="{$assigned.ItemMin|default:$attribute.ItemMin|default:''|escape}" data-max="{$assigned.ItemMax|default:$attribute.ItemMax|default:''|escape}">
 									{foreach $value.ITEM.D|default:[] as $itemId => $item}
 										{$parentItem = $parentItems[$itemId]|default:[]}
@@ -124,6 +149,7 @@
 									<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1" data-add-item title="{i18n key='article_edit_add_item'}" aria-label="{i18n key='article_edit_add_item'}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
 									<span data-item-count></span>
 								{/if}
+							{/if}
 						</td>
 					</tr>
 				{/if}
@@ -137,6 +163,7 @@
 	{$languages = json_decode($D.R.ArticleSetting['Language'].Value|default:$D.SETTING.D['Language'].Value|default:'{}', true)}
 	{if !$languages}{$languages = ['DE' => ['Active' => 1]]}{/if}
 	{capture assign="draftError"}{i18n key="article_edit_draft_error"}{/capture}
+	{capture assign="deleteAttributeConfirm"}{i18n key="article_edit_delete_attribute_confirm"}{/capture}
 	{if $D.R.ArticleEditError|default:''}
 		<div class="alert alert-danger" role="alert">
 			{if $D.R.ArticleEditError == 'limits'}{i18n key="article_edit_limits_error"}
@@ -145,7 +172,7 @@
 			{else}{i18n key="article_edit_structure_error"}{/if}
 		</div>
 	{/if}
-	<form method="post" enctype="multipart/form-data" id="articleEditForm" data-draft-error="{$draftError|escape}">
+	<form method="post" enctype="multipart/form-data" id="articleEditForm" data-draft-error="{$draftError|escape}" data-delete-attribute-confirm="{$deleteAttributeConfirm|escape}">
 		<input type="hidden" name="{$D.C.Security->registerSecurityD('D[ACTION]')|escape}" value="save">
 		{if ($D.R.ACTION|default:'') == 'new'}
 			<input type="hidden" name="{$D.C.Security->registerSecurityD('D[_ID]')|escape}" value="{$D['_ID']|escape}" data-new-id>
@@ -221,9 +248,16 @@
 		};
 		form.querySelectorAll('[data-add-item]').forEach(button => update(button.closest('tr')));
 		form.addEventListener('click', async event => {
-			const button = event.target.closest('[data-add-item], [data-remove-item]');
+			const button = event.target.closest('[data-add-item], [data-remove-item], [data-remove-attribute]');
 			if (!button || button.disabled) return;
 			const row = button.closest('tr');
+			if (button.hasAttribute('data-remove-attribute')) {
+				if (!confirm(form.dataset.deleteAttributeConfirm)) return;
+				row.querySelectorAll('td input, td textarea, td select, td button').forEach(input => input.disabled = true);
+				row.querySelector('[data-attribute-delete]').disabled = false;
+				button.disabled = true;
+				return;
+			}
 			if (button.hasAttribute('data-remove-item')) {
 				const item = button.closest('[data-item]');
 				if (item.hasAttribute('data-draft')) {

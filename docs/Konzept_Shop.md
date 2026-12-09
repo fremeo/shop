@@ -15,19 +15,22 @@ Ueberholte Aussagen ersetzen und Konzept, Umsetzungsstand sowie ausdruecklich
 zurueckgestellte Funktionen widerspruchsfrei halten. Keine automatische
 Dokumentgenerierung zur Laufzeit.
 
-## Kategorien: Vorbereitungsstand
+## Produkttypen: Vorbereitungsstand
 
-Das Shop-Pattern definiert `CATEGORY` mit sprachabhaengigen Titeln und
+Das Shop-Pattern definiert `PRODUCT_TYPE` mit sprachabhaengigen Titeln und
 Attribut-/Property-Unterdaten in der CData-typischen `D`-Ebene. Eine
 Migration legt die Wurzel `main` mit deutschem Titel `Main` und Aktivstatus
 an, sofern diese ID noch nicht existiert; vorhandene Daten bleiben erhalten.
 `down()` entfernt `main` samt ihren Sprach- und Attribut-Unterdaten auch dann,
-wenn `main` vor der Migration bereits bestand. Unterkategorien und Artikel
+wenn `main` vor der Migration bereits bestand. Untertypen und Artikel
 werden nicht geloescht und koennen danach auf eine fehlende Wurzel verweisen.
-Die verlinkte Kategorieverwaltung zeigt den gemeinsamen Baum und verwaltet
+Die verlinkte Produkttypverwaltung zeigt den gemeinsamen Baum und verwaltet
 Anlage, Umbenennung, Aktivstatus, Verschieben und Loeschen als lokale
-Entwuerfe bis zum Speichern. Neue Kategorien erhalten Timestamp-CRC32-IDs;
-vollstaendige Feldnamen werden serverseitig registriert. Die Seite prueft
+Entwuerfe bis zum Speichern. Der Produkttypbaum bleibt auf breiten Ansichten
+beim Scrollen der Artikelliste im sichtbaren Bereich und scrollt bei
+Platzmangel innerhalb seiner Box separat. Neue Produkttypen erhalten
+Timestamp-CRC32-IDs; vollstaendige Feldnamen werden serverseitig registriert.
+Die Seite prueft
 serverseitig den Schutz von `main`, die Elternhierarchie und Artikelreferenzen
 beim Loeschen. Im Einstellungsdialog lassen sich Poolattribute direkt zuordnen
 und direkte Zuordnungen entfernen. Nur aktive Poolattribute stehen fuer neue
@@ -38,23 +41,66 @@ zuruecksetzen. Properties zeigen ihren Pflichtstatus aus dem naechsten
 Vorfahren, sonst aus dem Attributpool oder optional, sofern kein Wert gesetzt ist. Ein lokaler Wert
 ueberschreibt ihn und kann zurueckgesetzt werden; andere Property-Felder
 bleiben dabei erhalten. Dialogaenderungen bleiben bis zum Seiten-Speichern
-Entwuerfe. Die Admin-Kategorieverwaltung verwendet wieder ihre eigene
+Entwuerfe. Die Admin-Produkttypverwaltung verwendet ihre eigene
 Speichern-/Abbrechen-Leiste und den regulaeren Seitenaufruf. Auch beim
-Loeschen einer noch nicht gespeicherten Kategorie wird ein registrierter
+Loeschen eines noch nicht gespeicherten Produkttyps wird ein registrierter
 Loeschmarker gesendet. Eine Workspace-Fassung wird spaeter geplant.
 Rechts werden beim Laden alle Hauptartikel einschliesslich der
-Artikel ohne Kategorie angezeigt; die Kategorieauswahl filtert auf direkt
-zugeordnete Hauptartikel. Der Titel stammt aus der Property `Title` des
+Artikel ohne Produkttyp angezeigt; die Auswahl filtert auf direkt
+zugeordnete Hauptartikel. Das Artikelbild stammt aus der Property `FileId`
+von `ProductMedia`: Ein Eintrag mit `Role=main` hat Vorrang, sonst wird der
+erste Eintrag mit Bild verwendet. Fehlt dort ein Bild, dient das Attribut
+`Image` als Rueckfall. Der Titel stammt aus der Property `Title` des
 ersten Items im Attribut `Title` (Sprache DE); die Artikelnummer aus der
 Property `Value` des ersten Items im Attribut `Identifiers`, dessen Property
-`Type` den Wert `Sku` hat. „Alle Artikel“ entfernt den Filter. Varianten und
-die Zuordnung von Artikeln in der Kategorieverwaltung bleiben zurueckgestellt.
-Die Artikelmaske wertet Kategorieattribute aus. Standard- und Auswahlwerte der Properties
+`Type` den Wert `Sku` hat. „Alle Artikel“ entfernt den Filter. Hauptartikel
+lassen sich per Drag-and-drop auf bestehende oder neu angelegte Produkttypen
+ziehen; die geaenderte Zuordnung ist bis zum Speichern ein Entwurf und der
+Filter zeigt diesen Stand. Abbrechen verwirft den Entwurf. Beim Loeschen einer
+Produkttyps prueft der Server die Artikelzuordnungen einschliesslich der
+vorgemerkten Verschiebungen und weiterhin auch Varianten mit eigenem Produkttyp.
+Varianten bleiben in der Artikelliste ausgeschlossen.
+Die Artikelmaske wertet Produkttypattribute aus. Standard- und Auswahlwerte der Properties
 sind ebenfalls noch nicht umgesetzt. Die abgestimmte Planung steht in
 [Admin_Kategorie_Plan.md](Admin_Kategorie_Plan.md).
-Die Idee fuer ein Artikelfenster aus der Kategorieverwaltung ist in
+Die Idee fuer ein Artikelfenster aus der Produkttypverwaltung ist in
 [Konzept_Artikelfenster.md](Konzept_Artikelfenster.md) festgehalten; Aufbau
 und Berechtigungen sind noch zu klaeren.
+
+Die Migration uebertraegt bestehende `CATEGORY`-Datensaetze einschliesslich
+Unterdaten nach `PRODUCT_TYPE` und `ARTICLE.CategoryId` nach
+`ARTICLE.ProductTypeId`. Sie bricht bei vorhandenen Zieldaten ab; `down()`
+uebertraegt die Daten in die alte Struktur zurueck.
+
+## Shop-Navigation
+
+`NAVIGATION_NODE` verwaltet die Shop-Menuepunkte unabhaengig von
+`PRODUCT_TYPE`. `ParentId` bildet den Navigationsbaum, `Sort` ordnet
+Geschwister aufsteigend; bei gleichem oder fehlendem Sort-Wert dient der
+deutsche Titel als Rueckfall. Titel und `LinkId` liegen je Sprache unter
+`LANGUAGE`. Ein Navigationspunkt kann mehrere Produkttypen zugeordnet haben.
+Der SEO-Link wird aus dem normalisierten Titelpfad der Vorfahren aufgebaut
+und zeigt auf `frontend__article.list`.
+
+Im Admin werden Navigation und Produkttypen getrennt in Baeumen angezeigt.
+Produkttypen koennen per Drag-and-drop zugeordnet und Zuordnungen am
+Navigationspunkt entfernt werden. Produkttyp-Zuordnungen werden als Kopie
+abgelegt; das Verschieben von Navigationspunkten bleibt eine getrennte Aktion.
+Navigationspunkte lassen sich mit allen
+Unterpunkten verschieben: Ein Drop in die Mitte eines Knotens macht diesen
+zum Elternknoten, ein Drop am oberen oder unteren Rand sortiert vor oder
+hinter diesem Geschwister. Die Hauptebene nimmt Knoten ohne `ParentId` auf.
+Nach Sortierung oder Verschieben werden die Sort-Werte der betroffenen
+Geschwister neu gesetzt. Loeschungen erfassen den ganzen Unterbaum und
+entfernen dessen SEO-Links.
+
+Der im `LINK.ToURL` gespeicherte Filter umfasst die zugeordneten
+Produkttypen, deren Untertypen sowie Zuordnungen untergeordneter
+Navigationspunkte. Er ist eine Momentaufnahme und wird beim Speichern der
+Navigation neu berechnet. Ohne zugeordnete Produkttypen wird kein Filter
+gesetzt; der Link zeigt dann alle Artikel. Das Frontend fuegt aktive
+Hauptpunkte vor der bestehenden Hauptnavigation ein und stellt Unterpunkte
+in einem Dropdown mit eingerueckten tieferen Ebenen dar.
 
 ## Versandarten im Admin
 
@@ -112,7 +158,7 @@ Section-Filter ueber Tabs. Nur Sections mit vorhandenen Attributen erscheinen;
 Attribute ohne Section stehen unter `Unsortiert`. Suche und bestehende
 Sortierung gelten innerhalb des gewaehlten Tabs. Im Attributdialog laesst sich
 die Section aus den registrierten Pattern-Enums setzen oder leeren.
-Die Kategorie-Zuordnung bietet nur aktive Poolattribute mit Section `ARTICLE`
+Die Produkttyp-Zuordnung bietet nur aktive Poolattribute mit Section `ARTICLE`
 fuer neue Zuordnungen an; vorhandene und geerbte Zuordnungen bleiben erhalten.
 
 Die Seite verwendet ein
@@ -134,31 +180,41 @@ Attribute enthalten Aktivstatus, Sortierung, optionale Item-Grenzen und
 sprachabhaengige Titel und Beschreibungen. Properties enthalten Feldtyp,
 Internationalisierung, Pflichtstatus, Sortierung, Aktivstatus sowie allgemeine und
 sprachabhaengige Auswahlwerte. Die Strukturtypen `simple`, `object` und
-`collection` werden nicht mehr verwendet.
+`collection` werden nicht mehr verwendet. `isFilterable` und `isSpecial` werden
+weder bei Attributen noch bei Produkttypzuordnungen gepflegt.
 Neue Attribut- und PROPERTY-IDs koennen bei der Anlage selbst angegeben werden;
 bleiben sie leer, werden sie im Browser als CRC32 aus einem Timestamp erzeugt.
 Bereits vorhandene IDs sind nicht aenderbar; doppelte IDs werden gegen den
 angezeigten Bestand und lokale Entwuerfe geprueft. Gleichzeitig in anderen
 Sitzungen angelegte IDs sind dabei nicht bekannt.
-Loeschen entfernt das Pool-Objekt, nicht Kategoriezuordnungen oder Artikelwerte.
+Loeschen entfernt das Pool-Objekt, nicht Produkttypzuordnungen oder Artikelwerte.
 Ein Attribut darf ohne PROPERTY bestehen. Die dynamische Attributpflege sendet
 vollstaendige `D[...]`-Pfade und setzt derzeit deaktivierte Feldnamen-Security
 voraus; das Anhaengen von Unterpfaden an einen registrierten SD-Praefix entfaellt.
-`ATTRIBUTE_SET` und die zugehoerige Altverwaltung gelten als veraltet; Daten
-werden weder automatisch migriert noch geloescht.
 
 ## Artikelbearbeitung: Items, Properties und Varianten
 
-`admin__article.edit` verwendet `CategoryId`: Zugeordnete Attribute und ihre
-Einstellungen werden vom Pool ueber die Kategorievorfahren bis zur konkreten
-Kategorie vererbt. Naeher gesetzte Werte wie `Active`, `Required`, `I18n`,
-`FieldType` und Item-Grenzen haben Vorrang. Ohne Kategorie zeigt die Maske
-aktive Poolattribute; Varianten ohne eigene Kategorie erben die des Vaters.
+`admin__article.edit` verwendet `ProductTypeId`: Zugeordnete Attribute und ihre
+Einstellungen werden vom Pool ueber die Vorfahren bis zum konkreten
+Produkttyp vererbt. Naeher gesetzte Werte wie `Active`, `Required`, `I18n`,
+`FieldType` und Item-Grenzen haben Vorrang. Die Maske zeigt nur aktive
+Zuordnungen des Produkttypzweigs sowie bereits vorhandene oder geerbte
+Artikel-Attributdatensaetze. Ohne Produkttyp erscheinen nur diese Bestandsdaten;
+Varianten ohne eigenen Produkttyp erben den des Vaters.
+Vorhandene, nicht zugewiesene oder deaktivierte Attribute tragen einen gelben
+Namen mit Hinweis. Fehlt die Definition, erscheint `Attribut gelöscht` rot;
+gespeicherte Property- und Sprachwerte werden anhand ihrer IDs als Text
+bearbeitet. Dort bleiben nur bereits vorhandene Wertpfade bearbeitbar.
+Der Papierkorb unter dem Attributnamen markiert den eigenen Artikelzweig nach
+Bestaetigung zur Loeschung beim Speichern, unabhaengig von Pflichtwerten und
+Item-Minimum. Zugeordnete Attribute bleiben fuer neue Eingaben sichtbar.
+Varianten behalten geerbte Vaterwerte; beim Loeschen werden auch zum Attribut
+gehoerende eigene Bildstatus entfernt, nicht aber Dateien.
 Fuer die Attributreihenfolge gilt der naechste gesetzte `Sort`-Wert der
-Kategoriehierarchie, sonst der Wert aus dem Attributpool. Fehlende Werte
+Produkttyphierarchie, sonst der Wert aus dem Attributpool. Fehlende Werte
 stehen nach gesetzten Zahlen; bei gleichem oder fehlendem Wert entscheidet
 der deutsche Titel, ersatzweise die ID.
-Auswahlwerte werden pro Kategorieebene gemaess `EnumState` verarbeitet,
+Auswahlwerte werden pro Produkttypebene gemaess `EnumState` verarbeitet,
 ohne Modus stehen tiefere Werte zuerst. Artikelwerte liegen ausschliesslich
 unter `ATTRIBUTE.D[id].ITEM.D[id].PROPERTY.D[id]`. Ein lokalisierter Wert
 verwendet `LANGUAGE.D[Sprache].Value` je aktiver Sprache, sonst `Value`.
@@ -223,11 +279,29 @@ zeigen ihren aktiven Hauptartikel. Die Suche wird vor der Begrenzung der
 Artikelliste angewendet und bleibt bei Auswahl der Anzeigeanzahl erhalten.
 Die Suche behaelt die aktuelle SEO-Adresse und vorhandene URL-Parameter;
 beim Leeren wird nur der Suchparameter entfernt.
+Bild und Aktionslink einer Artikelkarte, Variantenwahl und Wunschlisten
+verwenden `Link.ITEM.PROPERTY.LinkId` und die zugehoerige aktive
+`LINK.FromURL` des Shop-Moduls. Ohne aktiven Link fuehrt ein direkter
+Seitenaufruf mit Artikel-ID zur jeweiligen Detailseite. Die Migration
+uebernimmt vorhandene Artikel-Links anhand der bisherigen URL oder eindeutig
+zugeordneter Link-Ziele; alte Werte und LINK-Datensaetze bleiben erhalten.
+Beim erfolgreichen Speichern der Artikelbearbeitung erzeugt der Shop fuer
+den Hauptartikel und angezeigte Varianten ohne eigene `LinkId` serverseitig
+einen SEO-Link mit dem Core-Linkdienst. Grundlage ist der deutsche Artikeltitel;
+hat eine Variante keinen eigenen Titel, werden der Vatertitel und die Werte
+der Variationsgruppen verwendet. Bestehende LinkIds bleiben unveraendert,
+gleiche URL-Vorschlaege erhalten durch den Linkdienst ein freies Suffix.
+Ohne verwendbaren Titel wird kein Link erzeugt. Wird der eigene Linkzweig
+oder die LinkId beim Speichern entfernt, loescht der Shop den zugehoerigen
+LINK-Eintrag und erstellt anhand des aktuellen Titels einen neuen Link.
+Die serverseitige Erstellung ist eine Besonderheit der Artikelbearbeitung;
+sie ersetzt nicht die allgemeine clientseitige SEO-Vorschlagsfunktion.
 
 Die Frontend-Artikelliste zeigt allgemeine Euro-Preise aus dem Attribut `Price`:
-Aktionspreis vor Normalpreis, zusaetzlich UVP und bei Aktionen den Normalpreis.
-Preise mit Kundengruppe oder Mindestmenge groesser als eins bleiben unberuecksichtigt;
-fehlende Waehrung gilt vorerst als Euro. Varianten erben Property-Werte anhand
+Bei gleicher Menge gilt der guenstigste anwendbare Normal- oder Aktionspreis;
+zusaetzlich werden UVP und gegebenenfalls der Normalpreis angezeigt.
+Preise mit Kundengruppe bleiben unberuecksichtigt; fehlende Waehrung gilt
+vorerst als Euro. Varianten erben Property-Werte anhand
 der Item-ID vom Hauptartikel. Bei Varianten wird der niedrigste effektive
 Variantenpreis angezeigt und bei unterschiedlichen Preisen mit „ab“ versehen;
 UVP und Normalpreis stammen von der Variante mit dem niedrigsten Preis.
@@ -236,10 +310,24 @@ Der Hauptartikelpreis zaehlt nur, wenn keine Varianten vorhanden sind.
 Die Artikeldetailseite verwendet dieselbe Preisberechnung. Titel, Beschreibung,
 Artikelnummer und Bilder werden aus der Item-/Property-Struktur gelesen;
 vorhandene alte Attributwerte bleiben lesbar. Variantenbilder beruecksichtigen
-die Kategorieeinstellung und den gespeicherten Bildstatus wie im Artikeleditor.
+die Produkttypeinstellung und den gespeicherten Bildstatus wie im Artikeleditor.
+Die Admin-Artikelliste, die Frontend-Artikelliste mit Varianten und die
+Artikeldetailseite verwenden dieselbe Bildauswahl wie die Produkttypverwaltung:
+`ProductMedia` mit `Role=main` zuerst, weitere Bilder danach; `Image` bleibt
+Rueckfall, wenn keine ProductMedia-Bilddaten vorliegen. Die gemeinsame
+Bildauswahl wird auch von Warenkorb und Wunschlisten verwendet.
+
+Mehrere Normalpreise mit Mindestmenge bilden eine Staffel. Die Detailseite
+zeigt die Staffel und berechnet die Preisvorschau aus der ausgewaehlten und
+der bereits im Warenkorb vorhandenen Menge derselben Variante. Warenkorb und
+Checkout berechnen den Preis serverseitig fuer die jeweilige Positionsmenge;
+Variantenmengen werden nicht zusammengezaehlt. Fehlende Preiseinheiten gelten
+als Stueck (`st`). Widersprechen sich die Einheiten der Kaufpreise einer
+Variante, wird fuer sie kein Preis angewendet. Die Preiseinheit wird in der
+Bestellposition gespeichert.
 Bei mehreren Variantengruppen fuehrt die Auswahl zu einer verfuegbaren
 Kombination und behaelt dabei moeglichst viele bisherige Werte bei. Werte ohne
-aktive Variante mit eigener URL sind deaktiviert. Ohne JavaScript stehen Links
+aktive Variante sind deaktiviert. Ohne JavaScript stehen Links
 zu den verfuegbaren Varianten bereit. Variantenwerte werden aus der Property
 `Value` oder einer nach der Attribut-ID benannten Property gelesen; die erste
 Gruppe verwendet kompakte, einheitliche Kacheln mit kleinen Bildern.
@@ -578,7 +666,7 @@ Diese Uebernahme wird jetzt nicht umgesetzt.
 
 ## 6. Bestellungen
 
-Die Kategorieuebersicht bietet keine Wunschlistenaktion an. Auf Artikeldetails
+Die Produkttypuebersicht bietet keine Wunschlistenaktion an. Auf Artikeldetails
 ist sie fuer angemeldete Benutzer unabhaengig von Bestand, Preis und Bestellregeln sichtbar, bei
 Vaterartikeln mit Varianten also erst auf der ausgewaehlten Variante.
 Beim Hinzufuegen werden aktive Artikel und gegebenenfalls aktive Vaterartikel

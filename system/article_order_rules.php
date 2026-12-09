@@ -1,6 +1,6 @@
 <?php
 
-return static function (array $article, array $parent = [], bool $hasVariants = false): array {
+return static function (array $article, array $parent = [], bool $hasVariants = false, ?float $quantity = null): array {
 	$effective = array_replace_recursive($parent, $article);
 	$properties = [];
 	foreach ($effective['ATTRIBUTE']['D']['OrderRules']['ITEM']['D'] ?? [] as $item) {
@@ -24,13 +24,15 @@ return static function (array $article, array $parent = [], bool $hasVariants = 
 		$property = $item['PROPERTY']['D'] ?? [];
 		if (($property['Type']['Value'] ?? '') !== 'internal') continue;
 		$internal = true;
-		$quantity = $property['Stock']['Value'] ?? null;
-		if (is_numeric($quantity) && is_finite((float)$quantity)) $stock += (float)$quantity;
+		$stockQuantity = $property['Stock']['Value'] ?? null;
+		if (is_numeric($stockQuantity) && is_finite((float)$stockQuantity)) $stock += (float)$stockQuantity;
 		if (($property['AllowBackorder']['Value'] ?? '') == '1') $backorder = true;
 	}
 	if (!$backorder) $max = $max === null ? $stock : min($max, $stock);
 	$prices = require __DIR__ . '/article_prices.php';
-	$price = $parent ? $prices($parent, [$article]) : $prices($article);
+	$price = $parent ? $prices($parent, [$article], $quantity ?? $min) : $prices($article, [], $quantity ?? $min);
+	$schedule = require __DIR__ . '/article_price_schedule.php';
+	$priceSchedule = $schedule($article, $parent);
 	return [
 		'available' => $internal && $price !== null && !$hasVariants && ($article['Active'] ?? 1)
 			&& ($max === null || $max >= $min),
@@ -38,5 +40,7 @@ return static function (array $article, array $parent = [], bool $hasVariants = 
 		'max' => $max,
 		'step' => $step,
 		'price' => $price,
+		'unit' => $priceSchedule['unit'],
+		'unitConflict' => $priceSchedule['unitConflict'],
 	];
 };

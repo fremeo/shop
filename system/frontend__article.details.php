@@ -27,13 +27,15 @@ $F['ARTICLE']['STOCK'] = [];
 $F['ARTICLE']['CUSTOMERGROUP'] = [];
 
 $F['ATTRIBUTE']['LANGUAGE'] = [];
-$F['CATEGORY']['ATTRIBUTE']['PROPERTY'] = [];
+$F['PRODUCT_TYPE']['ATTRIBUTE']['PROPERTY'] = [];
+$F['LINK'] = [];
 
 
 $C['fremeo/shop']['CData']->get_object($D,$F);
 unset($F['ARTICLE']);
 unset($F['ATTRIBUTE']);
-unset($F['CATEGORY']);
+unset($F['PRODUCT_TYPE']);
+unset($F['LINK']);
 
 $R['ArticleDetail'] = [];
 $article = $D['ARTICLE']['D'][$D['_ID']] ?? [];
@@ -69,7 +71,7 @@ if ($article) {
 	}
 	if ($R['ArticleDetail']['sku'] === '') $R['ArticleDetail']['sku'] = $sku($article);
 	if ($R['ArticleDetail']['sku'] === '') $R['ArticleDetail']['sku'] = $sku($effective);
-	$R['ArticleDetail']['images'] = $articleImages($article, $parentId !== '' ? $parent : [], $D['CATEGORY']['D'] ?? []);
+	$R['ArticleDetail']['images'] = $articleImages($article, $parentId !== '' ? $parent : [], $D['PRODUCT_TYPE']['D'] ?? []);
 	$articlePrices = require __DIR__ . '/article_prices.php';
 	$R['ArticleDetail']['price'] = $parentId !== ''
 		? $articlePrices($parent, [$article])
@@ -77,12 +79,23 @@ if ($article) {
 	$orderRules = require __DIR__ . '/article_order_rules.php';
 	$R['ArticleDetail']['order'] = $orderRules($article, $parentId !== '' ? $parent : [], $parentId === '' && (bool)$variants);
 	$inBasket = $_SESSION['BASKET']['ORDER']['D'][$_SESSION['OrderId'] ?? '']['ARTICLE']['D'][$D['_ID']]['Stock'] ?? 0;
+	$inBasket = is_numeric($inBasket) ? (float)$inBasket : 0;
+	$schedule = require __DIR__ . '/article_price_schedule.php';
+	$R['ArticleDetail']['priceSchedule'] = $schedule($article, $parentId !== '' ? $parent : []);
+	$R['ArticleDetail']['priceTiers'] = array_values(array_filter($R['ArticleDetail']['priceSchedule']['entries'],
+		static fn ($entry) => $entry['type'] === 'regular'));
+	usort($R['ArticleDetail']['priceTiers'], static fn ($a, $b) => $a['minimum'] <=> $b['minimum']);
+	foreach ($R['ArticleDetail']['priceTiers'] as &$tier) $tier['formatted'] = number_format($tier['amount'], 2, ',', '.');
+	unset($tier);
+	$R['ArticleDetail']['inBasket'] = $inBasket;
 	if ($R['ArticleDetail']['order']['available']) {
 		$order = &$R['ArticleDetail']['order'];
-		$inBasket = is_numeric($inBasket) ? (float)$inBasket : 0;
 		$order['addMin'] = max($order['step'], ceil(max(0, $order['min'] - $inBasket) / $order['step'] - 1e-10) * $order['step']);
 		$order['addMax'] = $order['max'] === null ? null : $order['max'] - $inBasket;
 		if ($order['addMax'] !== null && $order['addMax'] < $order['addMin']) $order['available'] = false;
+		$R['ArticleDetail']['price'] = $parentId !== ''
+			? $articlePrices($parent, [$article], $inBasket + $order['addMin'])
+			: $articlePrices($article, [], $inBasket + $order['addMin']);
 		unset($order);
 	}
 	$groups = array_values(array_filter(array_map('trim', explode('|', $value($parent, 'VarianteGroup', 'VarianteGroup'))), 'strlen'));
@@ -90,8 +103,8 @@ if ($article) {
 	$R['ArticleDetail']['variants'] = [];
 	$selectedValues = [];
 	foreach ($variants as $variantId => $variant) {
-		$url = $value($variant, 'Url', 'Url', true);
-		$variantImage = $articleImages($variant, $parent, $D['CATEGORY']['D'] ?? [])[0] ?? '';
+		$url = $articleUrl($variant, (string)$variantId, $D['LINK']['D'] ?? []);
+		$variantImage = $articleImages($variant, $parent, $D['PRODUCT_TYPE']['D'] ?? [])[0] ?? '';
 		$values = [];
 		foreach ($groups as $group) {
 			$variantValue = $articleVariantValue($variant, $parent, $group);

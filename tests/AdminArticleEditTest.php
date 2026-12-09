@@ -4,6 +4,7 @@ namespace fremeo\shop\tests;
 use fremeo\core\Container;
 use fremeo\core\File;
 use fremeo\core\LanguageVariable;
+use fremeo\core\Link;
 use fremeo\core\Security;
 use fremeo\core\Template;
 use phploader\CData;
@@ -26,13 +27,14 @@ class AdminArticleEditTest extends TestCase {
 		$db->registerPattern(require __DIR__ . '/../../core/system/default/default.global.pattern.php');
 		$db->registerPattern(require __DIR__ . '/../system/default/default.pattern.php');
 		$this->C->set('CData', $db, 'fremeo/shop');
+		$this->C->set('Link', new Link($db), 'fremeo/shop');
 	}
 
 	protected function tearDown(): void {
 		if ($this->method === null) unset($_SERVER['REQUEST_METHOD']);
 		else $_SERVER['REQUEST_METHOD'] = $this->method;
 		$_GET = $this->get;
-		unset($this->C['fremeo/shop']['CData']);
+		unset($this->C['fremeo/shop']['Link'], $this->C['fremeo/shop']['CData']);
 		if (isset($this->C['fremeo/core'])) unset($this->C['fremeo/core']['CData']);
 		unset($this->C);
 		gc_collect_cycles();
@@ -50,7 +52,135 @@ class AdminArticleEditTest extends TestCase {
 		return $D;
 	}
 
+	public function testSavingCreatesLinksForArticlesAndVariantsWithoutReplacingExistingOnes(): void {
+		$db = $this->C['fremeo/shop']['CData'];
+		$seed = ['ARTICLE' => ['D' => [
+			'parent' => ['ParentId' => ''],
+			'red' => ['ParentId' => 'parent'],
+			'blue' => ['ParentId' => 'parent'],
+			'own' => ['ParentId' => 'parent'],
+			'duplicate' => ['ParentId' => 'parent'],
+			'existing' => ['ParentId' => 'parent'],
+			'untitled' => ['ParentId' => ''],
+			'punctuation' => ['ParentId' => ''],
+		]]];
+		$put = static function (string $id, string $attribute, string $property, string $value, bool $localized = false) use (&$seed): void {
+			$node = &$seed['ARTICLE']['D'][$id]['ATTRIBUTE']['D'][$attribute]['ITEM']['D'][0]['PROPERTY']['D'][$property];
+			if ($localized) $node['LANGUAGE']['D']['DE']['Value'] = $value;
+			else $node['Value'] = $value;
+		};
+		$put('parent', 'Title', 'Title', 'Schöner Artikel', true);
+		$put('parent', 'VarianteGroup', 'VarianteGroup', 'Color|Size');
+		$put('red', 'Color', 'Value', 'Rot');
+		$put('red', 'Size', 'Value', 'S');
+		$put('blue', 'Color', 'Value', 'Blau');
+		$put('blue', 'Size', 'Value', 'L');
+		$put('own', 'Title', 'Title', 'Eigener Titel', true);
+		$put('duplicate', 'Title', 'Title', 'Eigener Titel', true);
+		$put('punctuation', 'Title', 'Title', '!!!', true);
+		$put('existing', 'Link', 'LinkId', 'existing-link');
+		$seed['ARTICLE']['D']['red']['ATTRIBUTE']['D']['Link']['ITEM']['D']['other']['PROPERTY']['D']['Note']['Value'] = 'keep';
+		$seed['LINK']['D']['existing-link'] = ['Active' => 1, 'FromURL' => 'existing', 'ToURL' => 'old'];
+		$seed['LINK']['D']['occupied'] = ['Active' => 1, 'FromURL' => 'schoner_artikel', 'ToURL' => 'other'];
+		$db->set_object($seed);
+		$data = $this->page(['ACTION' => 'save', 'ARTICLE' => ['D' => ['parent' => ['Active' => 1]]]], ['Id' => 'parent'], 'POST');
+		$expected = ['parent' => 'schoner_artikel_1', 'red' => 'schoner_artikel_rot_s',
+			'blue' => 'schoner_artikel_blau_l', 'own' => 'eigener_titel', 'duplicate' => 'eigener_titel_1'];
+		foreach ($expected as $id => $url) {
+			$items = $data['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Link']['ITEM']['D'];
+			$item = reset($items);
+			$linkId = $item['PROPERTY']['D']['LinkId']['Value'];
+			$link = $this->C['fremeo/shop']['Link']->getById($linkId)['LINK']['D'][$linkId];
+			$this->assertSame($url, $link['FromURL']);
+			parse_str($link['ToURL'], $target);
+			$this->assertSame(['Page' => 'frontend__article.details', 'ModuleId' => 'fremeo/shop', 'ArticleId' => $id], $target['R']);
+		}
+		$this->assertSame('keep', $data['ARTICLE']['D']['red']['ATTRIBUTE']['D']['Link']['ITEM']['D']['other']['PROPERTY']['D']['Note']['Value']);
+		$this->assertSame('existing-link', $data['ARTICLE']['D']['existing']['ATTRIBUTE']['D']['Link']['ITEM']['D'][0]['PROPERTY']['D']['LinkId']['Value']);
+		$second = $this->page(['ACTION' => 'save'], ['Id' => 'parent'], 'POST');
+		foreach ($expected as $id => $url) {
+			$first = reset($data['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Link']['ITEM']['D']);
+			$again = reset($second['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Link']['ITEM']['D']);
+			$this->assertSame($first['PROPERTY']['D']['LinkId']['Value'], $again['PROPERTY']['D']['LinkId']['Value']);
+		}
+		$C = $this->C;
+		$R = ['ArticleId' => 'red'];
+		$D = [];
+		$F = [];
+		include __DIR__ . '/../system/frontend__article.details.php';
+		$this->assertSame('red', $D['_ID']);
+		$this->assertSame('Schöner Artikel', $R['ArticleDetail']['title']);
+		$variants = array_column($R['ArticleDetail']['variants'], 'url', 'id');
+		$this->assertSame('schoner_artikel_rot_s', $variants['red']);
+		$untitled = $this->page(['ACTION' => 'save'], ['Id' => 'untitled'], 'POST');
+		$this->assertArrayNotHasKey('Link', $untitled['ARTICLE']['D']['untitled']['ATTRIBUTE']['D'] ?? []);
+		$punctuation = $this->page(['ACTION' => 'save'], ['Id' => 'punctuation'], 'POST');
+		$this->assertArrayNotHasKey('Link', $punctuation['ARTICLE']['D']['punctuation']['ATTRIBUTE']['D'] ?? []);
+	}
+
+	public function testNewArticleCreatesLinkAfterSave(): void {
+		$db = $this->C['fremeo/shop']['CData'];
+		$definitions = ['ATTRIBUTE' => ['D' => ['Title' => ['Active' => 1, 'PROPERTY' => ['D' => [
+			'Title' => ['Active' => 1, 'I18n' => 1],
+		]]]]]];
+		$db->set_object($definitions);
+		$id = $this->page([], ['ACTION' => 'new'])['_ID'];
+		$data = $this->page(['_ID' => $id, 'ACTION' => 'save', 'ARTICLE' => ['D' => [$id => [
+			'Active' => 1, 'ATTRIBUTE' => ['D' => ['Title' => ['ITEM' => ['D' => [0 => ['PROPERTY' => ['D' => [
+				'Title' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'Neuer Artikel']]]],
+			]]]]]]]],
+		]]]], ['ACTION' => 'new'], 'POST');
+		$linkId = $data['ARTICLE']['D'][$id]['ATTRIBUTE']['D']['Link']['ITEM']['D'][0]['PROPERTY']['D']['LinkId']['Value'];
+		$this->assertSame('neuer_artikel', $this->C['fremeo/shop']['Link']->getById($linkId)['LINK']['D'][$linkId]['FromURL']);
+	}
+
+	public function testDeletingLinkBranchRemovesOldLinkAndCreatesNewOneOnlyAfterSuccessfulSave(): void {
+		$db = $this->C['fremeo/shop']['CData'];
+		$service = $this->C['fremeo/shop']['Link'];
+		$oldId = $service->createOne('alter_link', 'frontend__article.details', 'fremeo/shop', ['R' => ['ArticleId' => 'parent']]);
+		$seed['ARTICLE']['D']['parent']['ParentId'] = '';
+		$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Title']['ITEM']['D'][0]['PROPERTY']['D']['Title']['LANGUAGE']['D']['DE']['Value'] = 'Neuer Titel';
+		$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Link']['ITEM']['D'][0]['PROPERTY']['D']['LinkId']['Value'] = $oldId;
+		$db->set_object($seed);
+		$delete = ['ACTION' => 'save', 'ARTICLE' => ['D' => ['parent' => ['ATTRIBUTE' => ['D' => [
+			'Link' => '__DELETE__', 'unknown' => ['Value' => 'invalid'],
+		]]]]]];
+		$failed = $this->page($delete, ['Id' => 'parent'], 'POST');
+		$this->assertSame('structure', $failed['R']['ArticleEditError']);
+		$this->assertNotNull($service->getById($oldId));
+		unset($delete['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['unknown']);
+		$saved = $this->page($delete, ['Id' => 'parent'], 'POST');
+		$this->assertArrayNotHasKey($oldId, $service->getById($oldId)['LINK']['D'] ?? []);
+		$newId = $saved['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Link']['ITEM']['D'][0]['PROPERTY']['D']['LinkId']['Value'];
+		$this->assertSame('neuer_titel', $service->getById($newId)['LINK']['D'][$newId]['FromURL']);
+	}
+
+	public function testDeletingLinkItemOrValueAlsoRecreatesItsLink(): void {
+		$db = $this->C['fremeo/shop']['CData'];
+		$service = $this->C['fremeo/shop']['Link'];
+		$seed['ATTRIBUTE']['D']['Link'] = ['Active' => 1, 'PROPERTY' => ['D' => ['LinkId' => ['Active' => 1]]]];
+		$seed['ARTICLE']['D']['parent']['ParentId'] = '';
+		$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Title']['ITEM']['D'][0]['PROPERTY']['D']['Title']['LANGUAGE']['D']['DE']['Value'] = 'Artikel';
+		$db->set_object($seed);
+		foreach (['item', 'value'] as $mode) {
+			$oldId = $service->createOne('alter_' . $mode, 'frontend__article.details', 'fremeo/shop', ['R' => ['ArticleId' => 'parent']]);
+			$existing['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Link']['ITEM']['D'][0]['PROPERTY']['D']['LinkId']['Value'] = $oldId;
+			$db->set_object($existing);
+			$change = $mode === 'item' ? '__DELETE__' : ['PROPERTY' => ['D' => ['LinkId' => ['Value' => '']]]];
+			$save = ['ACTION' => 'save'];
+			$save['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Link']['ITEM']['D'][0] = $change;
+			$result = $this->page($save, ['Id' => 'parent'], 'POST');
+			$this->assertArrayNotHasKey('ArticleEditError', $result['R']);
+			$this->assertArrayNotHasKey($oldId, $service->getById($oldId)['LINK']['D'] ?? []);
+			$newId = $result['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Link']['ITEM']['D'][0]['PROPERTY']['D']['LinkId']['Value'];
+			$this->assertNotSame($oldId, $newId);
+			$this->assertNotEmpty($service->getById($newId)['LINK']['D'][$newId] ?? []);
+		}
+	}
+
 	public function testNewArticleUsesGeneratedIdAndPatternFields(): void {
+		$definitions = ['ATTRIBUTE' => ['D' => ['Title' => ['Active' => 1, 'PROPERTY' => ['D' => ['value' => ['Active' => 1]]]]]]];
+		$this->C['fremeo/shop']['CData']->set_object($definitions);
 		$data = $this->page([], ['ACTION' => 'new']);
 		$id = $data['_ID'];
 		$this->assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $id);
@@ -114,7 +244,11 @@ class AdminArticleEditTest extends TestCase {
 
 	public function testArticleListSavesCheckboxChangesForGetAndPost(): void {
 		$C = $this->C;
-		$D = ['ARTICLE' => ['D' => ['article' => ['Active' => 1, 'ParentId' => '']]]];
+		$D = ['ARTICLE' => ['D' => ['article' => ['Active' => 1, 'ParentId' => '', 'ATTRIBUTE' => ['D' => [
+			'ProductMedia' => ['ITEM' => ['D' => ['first' => ['PROPERTY' => ['D' => [
+				'Role' => ['Value' => 'main'], 'FileId' => ['Value' => '["admin-picture"]'],
+			]]]]]],
+		]]]]]];
 		$C['fremeo/shop']['CData']->set_object($D);
 
 		foreach (['GET' => 0, 'POST' => 1] as $method => $active) {
@@ -123,6 +257,7 @@ class AdminArticleEditTest extends TestCase {
 			$F = [];
 			include __DIR__ . '/../system/admin__article.list.php';
 			$this->assertArrayNotHasKey('ARTICLE', $F);
+			$this->assertSame('admin-picture', $R['ArticleListImages']['article']);
 			$stored = [];
 			$filter = ['ARTICLE' => ['W' => [['ID' => 'article']]]];
 			$C['fremeo/shop']['CData']->get_object($stored, $filter);
@@ -148,8 +283,11 @@ class AdminArticleEditTest extends TestCase {
 				'Sku' => ['Active' => 1, 'Type' => 'text'],
 				'inactive' => ['Active' => 0, 'PROPERTY' => ['D' => ['value' => ['Active' => 1, 'Type' => 'text']]]],
 			]],
+			'PRODUCT_TYPE' => ['D' => ['main' => ['ATTRIBUTE' => ['D' => [
+				'bullet' => ['Active' => 1], 'content' => ['Active' => 1], 'Sku' => ['Active' => 1],
+			]]]]],
 			'ARTICLE' => ['D' => [
-				'parent' => ['Active' => 1, 'ParentId' => '', 'ATTRIBUTE' => ['D' => [
+				'parent' => ['Active' => 1, 'ParentId' => '', 'ProductTypeId' => 'main', 'ATTRIBUTE' => ['D' => [
 					'bullet' => ['Value' => 'legacy', 'ITEM' => ['D' => [
 						0 => ['PROPERTY' => ['D' => [
 							'value' => ['LANGUAGE' => ['D' => ['DE' => ['Value' => 'Vater <0>'], 'EN' => ['Value' => 'Parent']]]],
@@ -167,6 +305,91 @@ class AdminArticleEditTest extends TestCase {
 		$this->C['fremeo/shop']['CData']->set_object($data);
 	}
 
+	public function testAttributeBranchDeletionKeepsCategoryAndParentData(): void {
+		$db = $this->C['fremeo/shop']['CData'];
+		$seed = [
+			'ATTRIBUTE' => ['D' => ['size' => ['Active' => 1, 'ItemMin' => 1, 'PROPERTY' => ['D' => [
+				'value' => ['Active' => 1, 'Required' => 1, 'FieldType' => 'text'],
+			]]]]],
+			'PRODUCT_TYPE' => ['D' => ['main' => ['ATTRIBUTE' => ['D' => ['size' => ['Active' => 1]]]]]],
+			'ARTICLE' => ['D' => [
+				'parent' => ['ParentId' => '', 'ProductTypeId' => 'main', 'ATTRIBUTE' => ['D' => ['size' => ['ITEM' => ['D' => [
+					'one' => ['PROPERTY' => ['D' => ['value' => ['Value' => 'parent']]]],
+				]]]]]],
+				'child' => ['ParentId' => 'parent', 'VariantImageState' => json_encode([
+					'ATTRIBUTE][D][size][ITEM][D][one][PROPERTY][D][value][Value' => ['own' => ['image']],
+					'ATTRIBUTE][D][other][ITEM][D][one][PROPERTY][D][value][Value' => ['own' => ['other']],
+				]), 'ATTRIBUTE' => ['D' => ['size' => ['ITEM' => ['D' => [
+					'one' => ['PROPERTY' => ['D' => ['value' => ['Value' => 'child']]]],
+				]]]]]],
+			]],
+		];
+		$db->set_object($seed);
+		$data = $this->page(['ACTION' => 'save', 'ARTICLE' => ['D' => ['child' => [
+			'ATTRIBUTE' => ['D' => ['size' => '__DELETE__']],
+		]]]], ['Id' => 'parent'], 'POST');
+		$this->assertArrayNotHasKey('ArticleEditError', $data['R']);
+		$this->assertArrayNotHasKey('size', $data['ARTICLE']['D']['child']['ATTRIBUTE']['D'] ?? []);
+		$this->assertSame('parent', $data['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['size']['ITEM']['D']['one']['PROPERTY']['D']['value']['Value']);
+		$this->assertArrayHasKey('size', $data['R']['ArticleAssignments']['child']);
+		$state = json_decode($data['ARTICLE']['D']['child']['VariantImageState'], true);
+		$this->assertArrayNotHasKey('ATTRIBUTE][D][size][ITEM][D][one][PROPERTY][D][value][Value', $state);
+		$this->assertArrayHasKey('ATTRIBUTE][D][other][ITEM][D][one][PROPERTY][D][value][Value', $state);
+		$data = $this->page(['ACTION' => 'save', 'ARTICLE' => ['D' => ['parent' => [
+			'ATTRIBUTE' => ['D' => ['size' => '__DELETE__']],
+		]]]], ['Id' => 'parent'], 'POST');
+		$this->assertArrayNotHasKey('ArticleEditError', $data['R']);
+		$this->assertArrayNotHasKey('size', $data['ARTICLE']['D']['parent']['ATTRIBUTE']['D'] ?? []);
+		$this->assertArrayHasKey('size', $data['R']['ArticleAttributes']['parent']);
+	}
+
+	#[\PHPUnit\Framework\Attributes\WithoutErrorHandler]
+	public function testCategoryAttributesAndRetainedUnassignedAndDeletedValues(): void {
+		$db = $this->C['fremeo/shop']['CData'];
+		$seed = [
+			'ATTRIBUTE' => ['D' => [
+				'root' => ['Active' => 1], 'child' => ['Active' => 1], 'other' => ['Active' => 1],
+				'old' => ['Active' => 1, 'PROPERTY' => ['D' => ['value' => ['Active' => 1, 'FieldType' => 'text']]]],
+			]],
+			'PRODUCT_TYPE' => ['D' => [
+				'main' => ['ATTRIBUTE' => ['D' => ['root' => ['Active' => 1]]]],
+				'a' => ['ParentId' => 'main', 'ATTRIBUTE' => ['D' => ['child' => ['Active' => 1]]]],
+				'b' => ['ParentId' => 'main', 'ATTRIBUTE' => ['D' => ['other' => ['Active' => 1]]]],
+			]],
+			'ARTICLE' => ['D' => ['article' => ['ParentId' => '', 'ProductTypeId' => 'a', 'ATTRIBUTE' => ['D' => [
+				'old' => ['ITEM' => ['D' => ['one' => ['PROPERTY' => ['D' => ['value' => ['Value' => 'old']]]]]]],
+				'missing' => ['ITEM' => ['D' => ['one' => ['PROPERTY' => ['D' => ['value' => ['Value' => 'lost']]]]]]],
+			]]]]],
+		];
+		$db->set_object($seed);
+		$data = $this->page([], ['Id' => 'article']);
+		$html = $this->render($data, false);
+		$this->assertStringContainsString('data-article-attribute="root"', $html);
+		$this->assertStringContainsString('data-article-attribute="child"', $html);
+		$this->assertStringNotContainsString('data-article-attribute="other"', $html);
+		$this->assertStringContainsString('text-warning', $html);
+		$this->assertStringContainsString('Attribut gelöscht', $html);
+		$this->assertStringContainsString('value="lost"', $html);
+		$document = new \DOMDocument();
+		@$document->loadHTML('<?xml encoding="UTF-8">' . $html);
+		$this->assertSame(2, (new \DOMXPath($document))->query('//button[@data-remove-attribute]')->length);
+		$save = function (string $property, string $value): array {
+			return $this->page(['ACTION' => 'save', 'ARTICLE' => ['D' => ['article' => ['ATTRIBUTE' => ['D' => [
+				'missing' => ['ITEM' => ['D' => ['one' => ['PROPERTY' => ['D' => [$property => ['Value' => $value]]]]]]],
+			]]]]]], ['Id' => 'article'], 'POST');
+		};
+		$updated = $save('value', 'updated');
+		$this->assertArrayNotHasKey('ArticleEditError', $updated['R']);
+		$this->assertSame('updated', $updated['ARTICLE']['D']['article']['ATTRIBUTE']['D']['missing']['ITEM']['D']['one']['PROPERTY']['D']['value']['Value']);
+		$this->assertSame('structure', $save('new-property', 'forged')['R']['ArticleEditError']);
+		$removed = $this->page(['ACTION' => 'save', 'ARTICLE' => ['D' => ['article' => ['ATTRIBUTE' => ['D' => [
+			'old' => '__DELETE__', 'missing' => '__DELETE__',
+		]]]]]], ['Id' => 'article'], 'POST');
+		$this->assertArrayNotHasKey('ArticleEditError', $removed['R']);
+		$this->assertArrayNotHasKey('old', $removed['R']['ArticleAttributes']['article']);
+		$this->assertArrayNotHasKey('missing', $removed['R']['ArticleAttributes']['article']);
+	}
+
 	public function testCategoryInheritanceUsesItemsAndPropertyOverrides(): void {
 		$seed = [
 			'SETTING' => ['D' => ['Language' => ['Value' => '{"DE":{"Active":1},"EN":{"Active":1}}']]],
@@ -175,7 +398,7 @@ class AdminArticleEditTest extends TestCase {
 					'value' => ['Active' => 1, 'Sort' => 9, 'FieldType' => 'text', 'I18n' => 1, 'Enum' => '["M","L"]'],
 					'unit' => ['Active' => 1, 'Sort' => 1, 'FieldType' => 'text'],
 				]]], 'other' => ['Active' => 1, 'Sort' => 1]]],
-			'CATEGORY' => ['D' => [
+			'PRODUCT_TYPE' => ['D' => [
 				'main' => ['Active' => 1, 'ParentId' => '', 'ATTRIBUTE' => ['D' => ['size' => [
 					'Active' => 1, 'Sort' => 0, 'ItemMax' => 3, 'PROPERTY' => ['D' => ['value' => ['FieldType' => 'select', 'Required' => 1, 'Enum' => '["19","22"]']]],
 				], 'other' => ['Active' => 1, 'Sort' => 10]]]],
@@ -183,7 +406,7 @@ class AdminArticleEditTest extends TestCase {
 					'ItemMax' => 2, 'PROPERTY' => ['D' => ['value' => ['I18n' => 0, 'Required' => 0, 'Enum' => '["24"]']]],
 				]]]],
 			]],
-			'ARTICLE' => ['D' => ['parent' => ['Active' => 1, 'ParentId' => '', 'CategoryId' => 'child',
+			'ARTICLE' => ['D' => ['parent' => ['Active' => 1, 'ParentId' => '', 'ProductTypeId' => 'child',
 				'ATTRIBUTE' => ['D' => ['size' => ['ITEM' => ['D' => ['a' => ['PROPERTY' => ['D' => ['value' => ['Value' => '24']]]]]]]]]],
 				'variant' => ['Active' => 1, 'ParentId' => 'parent']]],
 		];
@@ -513,10 +736,10 @@ class AdminArticleEditTest extends TestCase {
 		$field = 'D[ARTICLE][D][inherited][ATTRIBUTE][D][content][ITEM][D][0][PROPERTY][D][artPic][Value]';
 		$parentImagePath = & $seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['content']['ITEM']['D'][0]['PROPERTY']['D']['artPic'];
 		$parentImagePath = ['Value' => '["father-a","father-b"]'];
-		$seed['ARTICLE']['D']['parent']['CategoryId'] = 'main';
-		$property = & $seed['CATEGORY']['D']['main']['ATTRIBUTE']['D']['content']['PROPERTY']['D']['artPic'];
+		$seed['ARTICLE']['D']['parent']['ProductTypeId'] = 'main';
+		$property = & $seed['PRODUCT_TYPE']['D']['main']['ATTRIBUTE']['D']['content']['PROPERTY']['D']['artPic'];
 		$property = ['EnumState' => 'append'];
-		$seed['CATEGORY']['D']['main']['Active'] = 1;
+		$seed['PRODUCT_TYPE']['D']['main']['Active'] = 1;
 		$shop['CData']->set_object($seed);
 		$read = function (array $expected) use ($field): array {
 			$data = $this->page(['_ID' => 'parent'], []);
@@ -628,7 +851,7 @@ class AdminArticleEditTest extends TestCase {
 				'f' => ['Active' => 1, 'Sort' => 5, 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'AbcdeZ']]]],
 				'g' => ['Active' => 1, 'Sort' => 5, 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'AbcdeA']]]],
 			]],
-			'CATEGORY' => ['D' => [
+			'PRODUCT_TYPE' => ['D' => [
 				'root' => ['ATTRIBUTE' => ['D' => [
 					'a' => ['Active' => 1, 'Sort' => 1], 'b' => ['Active' => 1, 'Sort' => 4],
 					'c' => ['Active' => 1], 'd' => ['Active' => 1], 'e' => ['Active' => 1],
@@ -639,9 +862,9 @@ class AdminArticleEditTest extends TestCase {
 				]]],
 			]],
 			'ARTICLE' => ['D' => [
-				'parent' => ['ParentId' => '', 'CategoryId' => 'child'],
+				'parent' => ['ParentId' => '', 'ProductTypeId' => 'child'],
 				'variant' => ['ParentId' => 'parent'],
-				'own' => ['ParentId' => 'parent', 'CategoryId' => 'root'],
+				'own' => ['ParentId' => 'parent', 'ProductTypeId' => 'root'],
 				'no-category' => ['Active' => 1],
 			]],
 		];
@@ -661,8 +884,8 @@ class AdminArticleEditTest extends TestCase {
 			$this->assertSame(array_keys($result['R']['ArticleAttributes'][$id]), $ids);
 		}
 		$unscoped = $this->page([], ['Id' => 'no-category']);
-		$this->assertSame(['e', 'c', 'g', 'f', 'b', 'a', 'd'], array_keys($unscoped['R']['ArticleAttributes']['no-category']));
-		$reset = ['CATEGORY' => ['D' => ['child' => ['ATTRIBUTE' => ['D' => ['a' => ['Sort' => '']]]]]]];
+		$this->assertSame([], array_keys($unscoped['R']['ArticleAttributes']['no-category']));
+		$reset = ['PRODUCT_TYPE' => ['D' => ['child' => ['ATTRIBUTE' => ['D' => ['a' => ['Sort' => '']]]]]]];
 		$db->set_object($reset);
 		$reloaded = $this->page([], ['Id' => 'parent']);
 		$this->assertSame(['e', 'b', 'a', 'c', 'g', 'f', 'd'], array_keys($reloaded['R']['ArticleAttributes']['parent']));
@@ -683,11 +906,11 @@ class AdminArticleEditTest extends TestCase {
 				'unassigned' => ['Active' => 1],
 			]],
 			'ARTICLE' => ['D' => [
-				'parent' => ['ParentId' => '', 'CategoryId' => 'electronics'],
+				'parent' => ['ParentId' => '', 'ProductTypeId' => 'electronics'],
 				'variant' => ['ParentId' => 'parent'],
 			]],
 		];
-		$seed['CATEGORY']['D']['electronics'] = [
+		$seed['PRODUCT_TYPE']['D']['electronics'] = [
 			'Active' => 1, 'ATTRIBUTE' => ['D' => [
 				'title' => [], 'detail' => [],
 				'size' => ['ItemMin' => '1', 'ItemMax' => '2', 'PROPERTY' => ['D' => [
@@ -741,13 +964,15 @@ class AdminArticleEditTest extends TestCase {
 			'ATTRIBUTE' => ['D' => ['size' => ['Active' => 1, 'PROPERTY' => ['D' => [
 				'value' => ['Active' => 1, 'FieldType' => 'text', 'Required' => 1],
 			]]]]],
-			'CATEGORY' => ['D' => [
+			'PRODUCT_TYPE' => ['D' => [
 				'main' => ['ATTRIBUTE' => ['D' => ['size' => ['Active' => 1]]]],
 				'child' => ['ParentId' => 'main'],
 			]],
 			'ARTICLE' => ['D' => [
-				'categorized' => ['Active' => 1, 'ParentId' => '', 'CategoryId' => 'child'],
-				'unscoped' => ['Active' => 1, 'ParentId' => ''],
+				'categorized' => ['Active' => 1, 'ParentId' => '', 'ProductTypeId' => 'child'],
+				'unscoped' => ['Active' => 1, 'ParentId' => '', 'ATTRIBUTE' => ['D' => ['size' => ['ITEM' => ['D' => [
+					'item' => ['PROPERTY' => ['D' => ['value' => ['Value' => 'old']]]],
+				]]]]]],
 			]],
 		];
 		$db->set_object($seed);
@@ -761,16 +986,16 @@ class AdminArticleEditTest extends TestCase {
 			$this->assertSame('required', $save($id)['R']['ArticleEditError']);
 		}
 		$override = [];
-		$override['CATEGORY']['D']['main']['ATTRIBUTE']['D']['size']['PROPERTY']['D']['value']['Required'] = 0;
+		$override['PRODUCT_TYPE']['D']['main']['ATTRIBUTE']['D']['size']['PROPERTY']['D']['value']['Required'] = 0;
 		$db->set_object($override);
 		$this->assertStringNotContainsString('value  *', $this->render($this->page([], ['Id' => 'categorized'])));
 		$this->assertArrayNotHasKey('ArticleEditError', $save('categorized')['R']);
 		$override = [];
-		$override['CATEGORY']['D']['child']['ATTRIBUTE']['D']['size']['PROPERTY']['D']['value']['Required'] = 1;
+		$override['PRODUCT_TYPE']['D']['child']['ATTRIBUTE']['D']['size']['PROPERTY']['D']['value']['Required'] = 1;
 		$db->set_object($override);
 		$this->assertStringContainsString('value  *', $this->render($this->page([], ['Id' => 'categorized'])));
 		$this->assertSame('required', $save('categorized')['R']['ArticleEditError']);
-		$override['CATEGORY']['D']['child']['ATTRIBUTE']['D']['size']['PROPERTY']['D']['value']['Required'] = '';
+		$override['PRODUCT_TYPE']['D']['child']['ATTRIBUTE']['D']['size']['PROPERTY']['D']['value']['Required'] = '';
 		$db->set_object($override);
 		$this->assertStringNotContainsString('value  *', $this->render($this->page([], ['Id' => 'categorized'])));
 		$this->assertArrayNotHasKey('ArticleEditError', $save('categorized')['R']);
@@ -778,7 +1003,7 @@ class AdminArticleEditTest extends TestCase {
 		$db->set_object($pool);
 		$this->assertStringNotContainsString('value  *', $this->render($this->page([], ['Id' => 'unscoped'])));
 		$this->assertArrayNotHasKey('ArticleEditError', $save('unscoped')['R']);
-		$override['CATEGORY']['D']['child']['ATTRIBUTE']['D']['size']['PROPERTY']['D']['value']['Required'] = 1;
+		$override['PRODUCT_TYPE']['D']['child']['ATTRIBUTE']['D']['size']['PROPERTY']['D']['value']['Required'] = 1;
 		$db->set_object($override);
 		$this->assertStringContainsString('value  *', $this->render($this->page([], ['Id' => 'categorized'])));
 		$this->assertSame('required', $save('categorized')['R']['ArticleEditError']);

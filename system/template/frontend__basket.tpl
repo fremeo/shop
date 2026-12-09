@@ -42,12 +42,13 @@
 							{/foreach}
 							</td>
 							<td>19%</td>
-							<td class="text-end">{if $D.R.BasketItems[$kART].price}{$D.R.BasketItems[$kART].price.current|escape} €{else}{i18n key='article_details_price_request'}{/if}</td>
+							<td class="text-end">{if $D.R.BasketItems[$kART].price}{$D.R.BasketItems[$kART].price.current|escape} €{elseif $D.R.BasketItems[$kART].rules.unitConflict|default:false}{i18n key='article_price_unit_conflict'}{else}{i18n key='article_details_price_request'}{/if}</td>
 							<td>
 							<form method="post" class="d-flex align-items-center gap-2">
 							{$quantityId = md5($kART)}
 							<label class="visually-hidden" for="{$quantityId}">{i18n key='article_details_quantity'}</label>
 							{input p=['type'=>'number', 'name'=>'D[BasketQuantity]', 'id'=>$quantityId, 'value'=>$ART.Stock, 'always_submit'=>1, 'required'=>1, 'min'=>0, 'max'=>$D.R.BasketItems[$kART].rules.max|default:null, 'step'=>$D.R.BasketItems[$kART].rules.step|default:1, 'style'=>'width:5rem;']}
+							{if $D.R.BasketItems[$kART].rules.unit|default:'' === 'st'}{i18n key='article_unit_piece'}{else}{$D.R.BasketItems[$kART].rules.unit|default:''|escape}{/if}
 							<input type="hidden" name="R[ArticleId]" value="{$kART|escape}">
 							<button type="submit" class="btn btn-sm btn-primary" name="R[ACTION]" value="updateBasketArticle" aria-label="{i18n key='basket_save_quantity'}" title="{i18n key='basket_save_quantity'}"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i></button>
 							<button type="submit" class="btn btn-sm btn-outline-danger" name="R[ACTION]" value="removeBasketArticle" formnovalidate aria-label="{i18n key='basket_remove'}" title="{i18n key='basket_remove'}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
