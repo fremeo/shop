@@ -17,29 +17,25 @@ return static function (array $articles, array $basket, array $shipping): array 
 		$article = $articles[$id] ?? [];
 		$effective = array_replace_recursive($articles[$article['ParentId'] ?? ''] ?? [], $article);
 		$package = [];
-		foreach (['Dimensions', 'Weights'] as $attribute) {
+		foreach (['PackageDimensions', 'PackageWeight'] as $attribute) {
 			if (isset($effective['ATTRIBUTE']['D'][$attribute]['Active']) && !$effective['ATTRIBUTE']['D'][$attribute]['Active']) return $result;
 			foreach ($effective['ATTRIBUTE']['D'][$attribute]['ITEM']['D'] ?? [] as $item) {
-				$properties = $item['PROPERTY']['D'] ?? [];
-				if (($properties['Type']['Value'] ?? '') === 'Package') {
-					$package[$attribute] = $properties;
-					break;
-				}
+				$package[$attribute] = $item['PROPERTY']['D'] ?? [];
+				break;
 			}
 		}
-		$dimension = $package['Dimensions'] ?? [];
-		$weight = $package['Weights'] ?? [];
-		$lengthFactor = ['mm' => 1, 'cm' => 10, 'dm' => 100, 'm' => 1000][$dimension['Unit']['Value'] ?? ''] ?? null;
+		$dimension = $package['PackageDimensions'] ?? [];
+		$weight = $package['PackageWeight'] ?? [];
 		$weightFactor = ['g' => 1, 'kg' => 1000][$weight['Unit']['Value'] ?? ''] ?? null;
 		$quantity = $entry['Stock'] ?? '';
-		if ($lengthFactor === null || $weightFactor === null || !is_numeric($quantity)
+		if ($weightFactor === null || !is_numeric($quantity)
 			|| !is_finite((float)$quantity) || (float)$quantity <= 0 || (float)$quantity >= PHP_INT_MAX
 			|| floor((float)$quantity) !== (float)$quantity) return $result;
 		$values = [];
-		foreach (['length' => $dimension['Lenght']['Value'] ?? '', 'width' => $dimension['Width']['Value'] ?? '',
-			'height' => $dimension['Height']['Value'] ?? '', 'weight' => $weight['Weight']['Value'] ?? ''] as $key => $value) {
-			$factor = $key === 'weight' ? $weightFactor : $lengthFactor;
-			if (!is_numeric($value) || !is_finite((float)$value) || (float)$value <= 0
+		foreach (['length' => 'Length', 'width' => 'Width', 'height' => 'Height', 'weight' => 'Value'] as $key => $property) {
+			$value = $key === 'weight' ? ($weight[$property]['Value'] ?? '') : ($dimension[$property]['Value'] ?? '');
+			$factor = $key === 'weight' ? $weightFactor : (['mm' => 1, 'cm' => 10, 'dm' => 100][$dimension[$property . 'Unit']['Value'] ?? ''] ?? null);
+			if ($factor === null || !is_numeric($value) || !is_finite((float)$value) || (float)$value <= 0
 				|| (float)$value * $factor >= PHP_INT_MAX) return $result;
 			// BoxPacker uses integer mm/g: round article values upwards, never understate size or weight.
 			$values[$key] = (int)ceil((float)$value * $factor);

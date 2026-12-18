@@ -29,7 +29,7 @@
 	<form id="attributeListForm">
 	<div class="table-responsive">
 		<table class="table table-striped">
-			<thead><tr><th>ID</th><th>{i18n key="attribute_name"}</th><th>{i18n key="attribute_active"}</th><th></th></tr></thead>
+			<thead><tr><th>{i18n key="attribute_active"}</th><th>ID</th><th>{i18n key="attribute_name"}</th><th>{i18n key="attribute_role"}</th><th></th></tr></thead>
 			<tbody id="attributeRows"></tbody>
 		</table>
 	</div>
@@ -42,6 +42,7 @@
 	<template id="attributeInputCheckbox">{input p=['type' => 'checkbox', 'name' => 'D[ATTRIBUTE][D][template][Active]', 'value' => 0]}</template>
 	<template id="attributeInputSelect">{input p=['type' => 'select', 'name' => 'D[ATTRIBUTE][D][template][FieldType]', 'option' => $D.R.AttributeFieldTypes|default:[], 'value' => '']}</template>
 	<template id="attributeInputSection">{input p=['type' => 'select', 'name' => 'D[ATTRIBUTE][D][template][Section]', 'option' => $D.R.AttributeSections|default:[], 'value' => '']}</template>
+	<template id="attributeInputRole">{input p=['type' => 'select', 'name' => 'D[ATTRIBUTE][D][template][Role]', 'option' => $D.R.AttributeRoles|default:[], 'value' => '']}</template>
 	{$languages = json_decode($D.SETTING.D['Language'].Value|default:'{}', true)}
 	{if !$languages}{$languages = ['DE' => ['Active' => 1]]}{/if}
 	<script type="application/json" id="attributeData">{json_encode($D.ATTRIBUTE.D|default:[], 15) nofilter}</script>
@@ -51,8 +52,8 @@
 		data-sort="{i18n key="attribute_sort"}" data-type="{i18n key="attribute_type"}" data-i18n="{i18n key="attribute_i18n"}" data-required="{i18n key="attribute_required"}"
 		data-min="{i18n key="attribute_item_min"}" data-max="{i18n key="attribute_item_max"}" data-enum="{i18n key="attribute_enum"}"
 		data-edit="{i18n key="attribute_edit"}" data-delete="{i18n key="attribute_delete"}" data-confirm="{i18n key="attribute_delete_confirm"}"
-		data-error="{i18n key="attribute_error"}" data-id-hint="{i18n key="attribute_id_hint"}"></div>
-	<div id="attributeSectionConfig" hidden data-section="{i18n key='attribute_section'}" data-unsorted="{i18n key='attribute_unsorted'}"></div>
+		data-error="{i18n key="attribute_error"}" data-id-hint="{i18n key="attribute_id_hint"}" data-copy-id="{i18n key='attribute_copy_id'}"></div>
+	<div id="attributeSectionConfig" hidden data-section="{i18n key='attribute_section'}" data-role="{i18n key='attribute_role'}" data-unsorted="{i18n key='attribute_unsorted'}"></div>
 	<script>
 	{literal}
 	(() => {
@@ -144,6 +145,7 @@
 			} else {
 				field(parent, config.min, path + '[ItemMin]', data.ItemMin, 'number');
 				field(parent, sectionConfig.section, path + '[Section]', data.Section, 'section');
+				field(parent, sectionConfig.role, path + '[Role]', data.Role, 'role');
 				field(parent, config.max, path + '[ItemMax]', data.ItemMax, 'number');
 			}
 			for (const language of languages) {
@@ -210,7 +212,6 @@
 				const row = rows.insertRow();
 				if (deleted.has(id)) row.dataset.deleted = '1';
 				row.hidden = deleted.has(id) || (data.Section || '') !== selectedSection || ![id, ...titles].some(value => value.toLocaleLowerCase().includes(query));
-				[id, data.LANGUAGE?.D?.DE?.Title || titles[0] || ''].forEach(value => row.insertCell().textContent = value);
 				const activeCell = row.insertCell();
 				let active = activeFields.get(id);
 				if (!active || active.querySelector('input[type=hidden]').getAttribute('ischanged') !== '1') {
@@ -221,6 +222,31 @@
 				}
 				active.querySelectorAll('input').forEach(input => input.disabled = deleted.has(id));
 				activeCell.append(active);
+				const copy = element('button', null, 'btn btn-link btn-sm p-0');
+				copy.type = 'button';
+				copy.title = id;
+				copy.setAttribute('aria-label', config.copyId + ': ' + id);
+				const copyIcon = element('i', null, 'fa-regular fa-copy');
+				copyIcon.setAttribute('aria-hidden', 'true');
+				copy.append(copyIcon);
+				copy.onclick = async () => {
+					try {
+						await navigator.clipboard.writeText(id);
+					} catch {
+						const input = document.createElement('textarea');
+						input.value = id;
+						input.style.position = 'fixed';
+						input.style.opacity = '0';
+						document.body.append(input);
+						input.select();
+						document.execCommand('copy');
+						input.remove();
+						copy.focus();
+					}
+				};
+				row.insertCell().append(copy);
+				row.insertCell().textContent = data.LANGUAGE?.D?.DE?.Title || titles[0] || '';
+				row.insertCell().textContent = data.Role || '';
 				const actions = row.insertCell();
 				actions.className = 'text-end';
 				const edit = element('button', null, 'btn btn-outline-primary btn-sm me-1');

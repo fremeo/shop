@@ -55,11 +55,12 @@ return [
 			],
 		],
 	],
-
+	
 	'NAVIGATION_NODE' => [ # Navigationsknoten
 		'Active' => ['Type' => 'checkbox'],
 		'ParentId' => ['Type' => 'id', 'ForeignKey' => 1], # ID des übergeordneten Navigationsknotens
 		'Sort' => ['Type' => 'int'], # Sortierreihenfolge
+		
 		'D' => [
 			'LANGUAGE' => [
 				'Title' => ['Type' => 'text'],
@@ -79,6 +80,21 @@ return [
 				'Active' => ['Type' => 'checkbox'],
 				'Exclude' => ['Type' => 'checkbox'], # Gibt an, ob der Artikel von der Zuordnung ausgeschlossen ist
 			],*/
+			'FILTER' => [
+				'Active' => ['Type' => 'checkbox'],
+				'AttributeId' => ['Type' => 'id', 'ForeignKey' => 1], # ID des zugeordneten Attributs
+				'Sort' => ['Type' => 'int'], # Sortierreihenfolge
+				'DisplayType' => ['Type' => 'text'], # z.B. "dropdown", "checkbox", "radio", "range"
+				'D' => [
+					
+					'PROPERTY' => [
+						'PropertyIds' => ['Type' => 'text'], # IDs der zugeordneten Properties, z.B. "Id1|Id2"
+						#'PropertyId' => ['Type' => 'id', 'ForeignKey' => 1], # ID des zugeordneten Property
+						'Sort' => ['Type' => 'int'], # Sortierreihenfolge
+
+					],
+				]
+			]
 		],
 	],
 	'PRODUCT_TYPE' => [ # Hierarchie der Produkttypen
@@ -160,6 +176,7 @@ return [
 		#Attribute können unter Artikel, Versandarten, Zahlungsarten, Lieferanten vorkommen. Markierung um die Attribute je sektion zu unterscheiden
 		'Section' => ['Type' => 'select', 'enum' => ['ARTICLE', 'SHIPPING', 'PAYMENT', 'SUPPLIER']], # z.B. 'article', 'shipping', 'payment', 'supplier'
 		'Sort' => ['Type' => 'number'],
+		'Role' => ['Type' => 'select', 'enum' => ['Core', 'Spec'] ], # Core = Kernattribut, Spec = Spezielles Attribut
 		#'isFilterable' => ['Type' => 'checkbox'], # Gibt an, ob das Attribut als Filter in Listen verwendet werden kann
 		#'isSpecial' => ['Type' => 'checkbox'], # Ist ein spezielles Attribut dass nicht automatisch in Listign mit ausgegeben wird, z.b. Artikel Beschreibung
 		'ItemMin' => ['Type' => 'int'], # Mindestanzahl der Elemente wird an Produkttypen vererbt
@@ -189,7 +206,13 @@ return [
 				'Enum' => ['Type' => 'json'],
 			],
 		],
-	],
+	],/* Kann ggf. als Artikel Attribut abgebildet werden 
+	'SET' => [ # Artikel-Set
+		'Active' => ['Type' => 'checkbox'],
+		'ArticleId' => ['Type' => 'id'],
+		'Stock' => ['Type' => 'number'],
+		'Unit' => ['Type' => 'text']
+	],*/
 	'ARTICLE' => [
 		'Active' => ['Type' => 'checkbox'],
 		'ProductTypeId' => ['Type' => 'id'],
@@ -198,11 +221,12 @@ return [
 		'ParentId' => ['Type' => 'id', 'ForeignKey' => 1],
 		'VariantImageState' => ['Type' => 'text'],
 		'D' => [
+			/* # Wurde durch Attribute Inventory ersetzt, daher auskommentiert 
 			'STOCK' => [
 				'Active' => ['Type' => 'checkbox'],
 				'WAREHOUSE' => ['Type' => 'id'],
 				'Stock' => ['Type' => 'number'],
-			],
+			],*/
 			'CUSTOMERGROUP' => [ # Kundenspezifische Eigenschaften, z.b. für Idividuelle Preise wie spezielle Preise pro Kundengruppe
 				'Active' => ['Type' => 'checkbox'],
 				'Value' => ['Type' => 'text'],
@@ -239,9 +263,6 @@ return [
 							],
 						]
 					]],
-					/*'LANGUAGE' => [ # Lokalisierter Simple-Wert
-						'Value' => ['Type' => 'text'],
-					],*/
 				],
 			],
 		],

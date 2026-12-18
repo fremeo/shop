@@ -196,6 +196,20 @@ class AccountMemoTest extends TestCase {
 		$this->assertSame($id, $this->page()['R']['MemoPage']['AccountId']);
 	}
 
+	public function testSelectedListFollowsRequestsAndNewLists(): void {
+		$seed['ACCOUNT']['D']['company']['MEMO']['D']['one'] = ['Active' => 1, 'Name' => 'Eins', 'UserId' => 'alice'];
+		$seed['ACCOUNT']['D']['company']['MEMO']['D']['two'] = ['Active' => 1, 'Name' => 'Zwei', 'UserId' => 'alice'];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$data = $this->page(['MemoId' => 'two'], [], 'GET');
+		$this->assertSame('two', $data['R']['MemoPage']['SelectedId']);
+		$data = $this->page(['MemoId' => 'unknown'], [], 'GET');
+		$this->assertArrayHasKey($data['R']['MemoPage']['SelectedId'], $data['ACCOUNT']['D']['company']['MEMO']['D']);
+		$input['ACCOUNT']['D']['company']['MEMO']['D']['__NEW__']['Name'] = 'Neue Liste';
+		$data = $this->page(['ACTION' => 'memoCreate'], $input);
+		$this->assertTrue($data['R']['MemoPage']['Saved']);
+		$this->assertSame('Neue Liste', $data['ACCOUNT']['D']['company']['MEMO']['D'][$data['R']['MemoPage']['SelectedId']]['Name']);
+	}
+
 	public function testAutomaticListsOwnershipAndIsolation(): void {
 		$data = $this->page(['ACTION' => 'addMemo', 'ArticleId' => 'item']);
 		$this->assertTrue($data['R']['MemoPage']['Saved']);
@@ -386,6 +400,10 @@ class AccountMemoTest extends TestCase {
 		$this->assertContains("D[ACCOUNT][D][company][MEMO][D][$id][ARTICLE][D][item][Quantity]", $_SESSION['Security']['Map']);
 		$this->assertContains('D[ACCOUNT][D][company][MEMO][D][__NEW__][Name]', $_SESSION['Security']['Map']);
 		$security = $this->C['Security'];
+		$createName = $security->getSecurityD('D[ACCOUNT][D][company][MEMO][D][__NEW__][Name]');
+		$this->assertCount(1, $xpath->query('//form[input[@name="R[ACTION]" and @value="memoCreate"]]//input[@type="hidden" and @value="Neue Liste"]'));
+		$created = $this->page(['ACTION' => 'memoCreate'], $security->resolveSecureData([$createName => 'Neue Liste']));
+		$this->assertSame('Neue Liste', $created['ACCOUNT']['D']['company']['MEMO']['D'][$created['R']['MemoPage']['SelectedId']]['Name']);
 		$path = "D[ACCOUNT][D][company][MEMO][D][$id][ARTICLE][D][item][Quantity]";
 		$saved = $this->page(['ACTION' => 'memoQuantity', 'MemoId' => $id, 'ArticleId' => 'item'],
 			$security->resolveSecureData([$security->getSecurityD($path) => '7']));
@@ -410,5 +428,16 @@ class AccountMemoTest extends TestCase {
 		$this->assertStringContainsString('SKU&lt;&amp;&gt;', $readonly);
 		$this->assertStringNotContainsString('value="memoQuantity"', $readonly);
 		$this->assertStringNotContainsString('value="memoConfirmRemove"', $readonly);
+		$data['SESSION']['UserId'] = 'alice';
+		$data['ACCOUNT']['D']['company']['MEMO']['D']['second'] = ['Name' => 'Zweite Liste', 'UserId' => 'alice'];
+		$data['R']['MemoPage']['SelectedId'] = 'second';
+		$smarty->assign('D', $data);
+		$tabs = new \DOMDocument();
+		@$tabs->loadHTML('<?xml encoding="UTF-8">' . $smarty->fetch($template));
+		$tabXpath = new \DOMXPath($tabs);
+		$this->assertCount(2, $tabXpath->query('//ul[contains(@class,"nav-tabs")]/li/a'));
+		$this->assertCount(1, $tabXpath->query('//ul[contains(@class,"nav-tabs")]/li/a[contains(@class,"active") and normalize-space(.)="Zweite Liste"]'));
+		$this->assertCount(0, $tabXpath->query('//table/tbody/tr'));
+		$this->assertCount(2, $tabXpath->query('//input[@name="R[MemoId]" and @value="second"]'));
 	}
 }

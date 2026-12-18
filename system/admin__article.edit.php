@@ -30,6 +30,54 @@ $F['SETTING'] = [];
 
 require __DIR__ . '/article_helpers.php';
 
+$setArticles = [];
+$setFilter['ARTICLE']['ATTRIBUTE']['W'][0]['ID']['IN'] = ['Identifiers', 'Title', 'Price', 'Inventory', 'ProductMedia', 'Image'];
+$setFilter['ARTICLE']['ATTRIBUTE']['ITEM']['PROPERTY']['LANGUAGE'] = [];
+$setFilter['PRODUCT_TYPE']['ATTRIBUTE']['W'][0]['ID']['IN'] = ['ProductMedia', 'Image'];
+$setFilter['PRODUCT_TYPE']['ATTRIBUTE']['PROPERTY'] = [];
+$C['fremeo/shop']['CData']->get_object($setArticles, $setFilter);
+$setParents = [];
+foreach ($setArticles['ARTICLE']['D'] ?? [] as $article) {
+	if (($article['ParentId'] ?? '') !== '') $setParents[$article['ParentId']] = true;
+}
+$R['ArticleSetCandidates'] = [];
+$setPrices = require __DIR__ . '/article_prices.php';
+foreach ($setArticles['ARTICLE']['D'] ?? [] as $id => $article) {
+	if (isset($setParents[$id])) continue;
+	$parent = $setArticles['ARTICLE']['D'][$article['ParentId'] ?? ''] ?? [];
+	$effective = array_replace_recursive($parent, $article);
+	$sku = '';
+	foreach ($article['ATTRIBUTE']['D']['Identifiers']['ITEM']['D'] ?? [] as $itemId => $item) {
+		$properties = $item['PROPERTY']['D'] ?? [];
+		$type = $properties['Type']['Value'] ?? $parent['ATTRIBUTE']['D']['Identifiers']['ITEM']['D'][$itemId]['PROPERTY']['D']['Type']['Value'] ?? '';
+		if ($type === 'Sku' && isset($properties['Value']['Value'])) {
+			$sku = (string)$properties['Value']['Value'];
+			break;
+		}
+	}
+	foreach ($effective['ATTRIBUTE']['D']['Identifiers']['ITEM']['D'] ?? [] as $item) {
+		if ($sku !== '') break;
+		if (($item['PROPERTY']['D']['Type']['Value'] ?? '') === 'Sku') {
+			$sku = $item['PROPERTY']['D']['Value']['Value'] ?? '';
+			break;
+		}
+	}
+	$stock = 0;
+	$hasStock = false;
+	foreach ($effective['ATTRIBUTE']['D']['Inventory']['ITEM']['D'] ?? [] as $item) {
+		$properties = $item['PROPERTY']['D'] ?? [];
+		if (($properties['Type']['Value'] ?? '') !== 'internal' || !is_numeric($properties['Stock']['Value'] ?? null)) continue;
+		$stock += (float)$properties['Stock']['Value'];
+		$hasStock = true;
+	}
+	$price = $parent ? $setPrices($parent, [$article]) : $setPrices($article);
+	$R['ArticleSetCandidates'][$id] = [
+		'sku' => $sku, 'title' => $articleValue($effective, 'Title', 'Title', true),
+		'active' => !empty($article['Active']), 'image' => $articleImages($article, $parent, $setArticles['PRODUCT_TYPE']['D'] ?? [])[0] ?? '',
+		'price' => $price['current'] ?? '', 'stock' => $hasStock ? (string)$stock : '',
+	];
+}
+
 $deletedArticleLinks = [];
 $articleSaved = false;
 if (($D['ACTION'] ?? null) === 'save') {
@@ -179,6 +227,15 @@ if (($D['ACTION'] ?? null) === 'save') {
 			}
 			$rows = $existing['ITEM']['D'] ?? [];
 			$changes = $change['ITEM']['D'] ?? [];
+			if ($attributeId === 'ArticleSet') {
+				foreach ($changes as $item) {
+					$reference = is_array($item) ? ($item['PROPERTY']['D']['ArticleId']['Value'] ?? null) : null;
+					if ($reference !== null && (!is_string($reference) || !isset($R['ArticleSetCandidates'][$reference]))) {
+						$R['ArticleEditError'] = 'set_article';
+						break 3;
+					}
+				}
+			}
 			if (!$pool) {
 				$oldRows = array_replace_recursive($parent['ATTRIBUTE']['D'][$attributeId]['ITEM']['D'] ?? [], $rows);
 				foreach ($changes as $itemId => $item) {
@@ -205,7 +262,7 @@ if (($D['ACTION'] ?? null) === 'save') {
 			if (isset($change['ITEM'])) {
 				$ids = array_fill_keys(array_keys($rows), true);
 				$parentRows = $parent['ATTRIBUTE']['D'][$attributeId]['ITEM']['D'] ?? [];
-				if (!$rows || array_intersect_key($rows, $parentRows)) {
+				if ($attributeId === 'ArticleSet' || !$rows || array_intersect_key($rows, $parentRows)) {
 					$ids += array_fill_keys(array_keys($parentRows), true);
 				}
 				foreach ($changes as $itemId => $item) {
@@ -360,11 +417,22 @@ if ($articleSaved) {
 unset($F['ARTICLE'], $F['ATTRIBUTE'], $F['PRODUCT_TYPE']);
 $R['ArticleAssignments'] = [];
 $R['ArticleAttributes'] = [];
+$R['ArticleVariantLabels'] = [];
+$R['ArticleSetDraftItems'] = [];
 $articleTitleOrder = new \Collator('de');
 $viewArticles = $D['ARTICLE']['D'] ?? [];
 if (($R['ACTION'] ?? null) === 'new') $viewArticles[$D['_ID']] ??= [];
 foreach ($viewArticles as $id => $article) {
+	$R['ArticleSetDraftItems'][$id] = bin2hex(random_bytes(16));
 	$parent = $D['ARTICLE']['D'][$article['ParentId'] ?? ''] ?? [];
+	if ($parent) {
+		foreach (explode('|', $articleValue($parent, 'VarianteGroup', 'VarianteGroup')) as $group) {
+			$group = trim($group);
+			if ($group === '') continue;
+			$value = $articleVariantValue($article, $parent, $group);
+			if ($value !== '') $R['ArticleVariantLabels'][$id][] = $value;
+		}
+	}
 	$assignments = $articleGroup(array_replace($parent, $article), $D['PRODUCT_TYPE']['D'] ?? []);
 	$R['ArticleAssignments'][$id] = $assignments;
 	$pool = $D['ATTRIBUTE']['D'] ?? [];
@@ -375,7 +443,9 @@ foreach ($viewArticles as $id => $article) {
 	uksort($attributes, static function ($a, $b) use ($assignments, $attributes, $articleTitleOrder) {
 		$first = $assignments[$a]['Sort'] ?? $attributes[$a]['Sort'] ?? null;
 		$second = $assignments[$b]['Sort'] ?? $attributes[$b]['Sort'] ?? null;
-		return ($first === null) <=> ($second === null)
+		$roles = ['Core' => 0, 'Spec' => 1];
+		return ($roles[$attributes[$a]['Role'] ?? ''] ?? 2) <=> ($roles[$attributes[$b]['Role'] ?? ''] ?? 2)
+			?: ($first === null) <=> ($second === null)
 			?: (float)$first <=> (float)$second
 			?: $articleTitleOrder->compare(($attributes[$a]['LANGUAGE']['D']['DE']['Title'] ?? '') ?: (string)$a, ($attributes[$b]['LANGUAGE']['D']['DE']['Title'] ?? '') ?: (string)$b)
 			?: $articleTitleOrder->compare((string)$a, (string)$b);

@@ -52,6 +52,114 @@ class AdminArticleEditTest extends TestCase {
 		return $D;
 	}
 
+	public function testSetCandidatesExcludeArticlesWithVariants(): void {
+		$seed['ARTICLE']['D']['parent'] = ['ParentId' => ''];
+		$seed['ARTICLE']['D']['variant'] = ['ParentId' => 'parent'];
+		$seed['ARTICLE']['D']['single'] = ['Active' => 1, 'ParentId' => ''];
+		$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['parent-sku']['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'Sku'], 'Value' => ['Value' => 'PARENT-SKU'],
+		];
+		$seed['ARTICLE']['D']['variant']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D']['variant-sku']['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'Sku'], 'Value' => ['Value' => 'VARIANT-SKU'],
+		];
+		$seed['ARTICLE']['D']['single']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D'][0]['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'Sku'], 'Value' => ['Value' => 'SKU-123'],
+		];
+		$seed['ARTICLE']['D']['single']['ATTRIBUTE']['D']['Title']['ITEM']['D'][0]['PROPERTY']['D']['Title']['LANGUAGE']['D']['DE']['Value'] = 'Einzelartikel';
+		$seed['ARTICLE']['D']['single']['ATTRIBUTE']['D']['Price']['ITEM']['D'][0]['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'regular'], 'Amount' => ['Value' => '3.50'],
+		];
+		$seed['ARTICLE']['D']['single']['ATTRIBUTE']['D']['Inventory']['ITEM']['D'][0]['PROPERTY']['D'] = [
+			'Type' => ['Value' => 'internal'], 'Stock' => ['Value' => '4'],
+		];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$result = $this->page([], ['Id' => 'parent']);
+		$this->assertArrayNotHasKey('parent', $result['R']['ArticleSetCandidates']);
+		$this->assertArrayHasKey('variant', $result['R']['ArticleSetCandidates']);
+		$this->assertSame('VARIANT-SKU', $result['R']['ArticleSetCandidates']['variant']['sku']);
+		$this->assertSame('SKU-123', $result['R']['ArticleSetCandidates']['single']['sku']);
+		$this->assertSame('Einzelartikel', $result['R']['ArticleSetCandidates']['single']['title']);
+		$this->assertSame('3,50', $result['R']['ArticleSetCandidates']['single']['price']);
+		$this->assertSame('4', $result['R']['ArticleSetCandidates']['single']['stock']);
+		$this->assertTrue($result['R']['ArticleSetCandidates']['single']['active']);
+	}
+
+	public function testSetRejectsParentReferencesAndSavesSingleArticles(): void {
+		$seed['ATTRIBUTE']['D']['ArticleSet'] = ['Active' => 1, 'PROPERTY' => ['D' => [
+			'ArticleId' => ['Active' => 1], 'Stock' => ['Active' => 1],
+		]]];
+		$seed['ARTICLE']['D']['parent'] = ['ParentId' => ''];
+		$seed['ARTICLE']['D']['variant'] = ['ParentId' => 'parent'];
+		$seed['ARTICLE']['D']['single'] = ['ParentId' => ''];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$change = ['ACTION' => 'save'];
+		$change['ARTICLE']['D']['variant']['ATTRIBUTE']['D']['ArticleSet']['ITEM']['D']['set1']['PROPERTY']['D'] = [
+			'ArticleId' => ['Value' => 'parent'], 'Stock' => ['Value' => '2'],
+		];
+		$result = $this->page($change, ['Id' => 'parent'], 'POST');
+		$this->assertSame('set_article', $result['R']['ArticleEditError']);
+		$this->assertArrayNotHasKey('ArticleSet', $result['ARTICLE']['D']['variant']['ATTRIBUTE']['D'] ?? []);
+		$change['ARTICLE']['D']['variant']['ATTRIBUTE']['D']['ArticleSet']['ITEM']['D']['set1']['PROPERTY']['D']['ArticleId']['Value'] = 'single';
+		$result = $this->page($change, ['Id' => 'parent'], 'POST');
+		$this->assertArrayNotHasKey('ArticleEditError', $result['R']);
+		$this->assertSame('single', $result['ARTICLE']['D']['variant']['ATTRIBUTE']['D']['ArticleSet']['ITEM']['D']['set1']['PROPERTY']['D']['ArticleId']['Value']);
+		$remove = ['ACTION' => 'save'];
+		$remove['ARTICLE']['D']['variant']['ATTRIBUTE']['D']['ArticleSet']['ITEM']['D']['set1'] = '__DELETE__';
+		$result = $this->page($remove, ['Id' => 'parent'], 'POST');
+		$this->assertArrayNotHasKey('ArticleEditError', $result['R']);
+		$this->assertArrayNotHasKey('set1', $result['ARTICLE']['D']['variant']['ATTRIBUTE']['D']['ArticleSet']['ITEM']['D'] ?? []);
+	}
+
+	public function testSetLimitsIncludeInheritedItems(): void {
+		$seed['ATTRIBUTE']['D']['ArticleSet'] = ['Active' => 1, 'ItemMax' => 1, 'PROPERTY' => ['D' => [
+			'ArticleId' => ['Active' => 1], 'Stock' => ['Active' => 1],
+		]]];
+		$seed['ARTICLE']['D']['parent'] = ['ParentId' => ''];
+		$seed['ARTICLE']['D']['variant'] = ['ParentId' => 'parent'];
+		$seed['ARTICLE']['D']['single'] = ['ParentId' => ''];
+		$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['ArticleSet']['ITEM']['D']['base']['PROPERTY']['D']['ArticleId']['Value'] = 'single';
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$change['ACTION'] = 'save';
+		$change['ARTICLE']['D']['variant']['ATTRIBUTE']['D']['ArticleSet']['ITEM']['D']['own']['PROPERTY']['D']['ArticleId']['Value'] = 'single';
+		$result = $this->page($change, ['Id' => 'parent'], 'POST');
+		$this->assertSame('limits', $result['R']['ArticleEditError']);
+		$this->assertArrayNotHasKey('ArticleSet', $result['ARTICLE']['D']['variant']['ATTRIBUTE']['D'] ?? []);
+	}
+
+	#[\PHPUnit\Framework\Attributes\WithoutErrorHandler]
+	public function testSetTableRendersInheritedAndOwnItemsWithSecureFields(): void {
+		$seed['ATTRIBUTE']['D']['ArticleSet'] = ['Active' => 1, 'PROPERTY' => ['D' => [
+			'ArticleId' => ['Active' => 1, 'FieldType' => 'text'], 'Stock' => ['Active' => 1, 'FieldType' => 'number'],
+			'Unit' => ['Active' => 1, 'FieldType' => 'select', 'Enum' => '["C62|Stück","MTR|m"]'],
+		]]];
+		$seed['PRODUCT_TYPE']['D']['main']['ATTRIBUTE']['D']['ArticleSet'] = ['Active' => 1];
+		$seed['ARTICLE']['D']['parent'] = ['ParentId' => '', 'ProductTypeId' => 'main'];
+		$seed['ARTICLE']['D']['variant'] = ['ParentId' => 'parent'];
+		$seed['ARTICLE']['D']['single'] = ['ParentId' => ''];
+		$seed['ARTICLE']['D']['parent']['ATTRIBUTE']['D']['ArticleSet']['ITEM']['D']['base']['PROPERTY']['D'] = [
+			'ArticleId' => ['Value' => 'single'], 'Stock' => ['Value' => '2'], 'Unit' => ['Value' => 'C62'],
+		];
+		$seed['ARTICLE']['D']['variant']['ATTRIBUTE']['D']['ArticleSet']['ITEM']['D']['own']['PROPERTY']['D'] = [
+			'ArticleId' => ['Value' => 'single'], 'Stock' => ['Value' => '3'],
+		];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$html = $this->render($this->page([], ['Id' => 'parent']));
+		$dom = new \DOMDocument();
+		@$dom->loadHTML('<?xml encoding="UTF-8">' . preg_replace('#<script\b[^>]*>.*?</script>#s', '', $html));
+		$xpath = new \DOMXPath($dom);
+		$section = '//*[@data-set-article="variant"]';
+		$this->assertSame(1, $xpath->query('//button[@data-article-tab="set"]')->length);
+		$this->assertSame(1, $xpath->query($section . '//*[@data-set-item-id="base" and not(.//*[@data-set-remove])]')->length);
+		$this->assertSame(1, $xpath->query($section . '//*[@data-set-item-id="own"]//*[@data-set-remove]')->length);
+		$this->assertSame(1, $xpath->query($section . '//template[@data-set-template]')->length);
+		$this->assertSame(0, $xpath->query($section . '//template[@data-set-template]//*[@data-set-active]/* | ' . $section . '//template[@data-set-template]//*[@data-set-image]/*')->length);
+		$this->assertSame(0, $xpath->query('//*[@data-article-attribute="ArticleSet"]')->length);
+		$this->assertContains('D[ARTICLE][D][variant][ATTRIBUTE][D][ArticleSet][ITEM][D][own][PROPERTY][D][ArticleId][Value]', $_SESSION['Security']['Map']);
+		$this->assertContains('D[ARTICLE][D][variant][ATTRIBUTE][D][ArticleSet][ITEM][D][base][PROPERTY][D][Stock][Value]', $_SESSION['Security']['Map']);
+		$this->assertSame(1, $xpath->query($section . '//*[@data-set-item-id="own"]//option[@value="C62"]')->length);
+	}
+
+	#[\PHPUnit\Framework\Attributes\WithoutErrorHandler]
 	public function testSavingCreatesLinksForArticlesAndVariantsWithoutReplacingExistingOnes(): void {
 		$db = $this->C['fremeo/shop']['CData'];
 		$seed = ['ARTICLE' => ['D' => [
@@ -84,6 +192,13 @@ class AdminArticleEditTest extends TestCase {
 		$seed['LINK']['D']['occupied'] = ['Active' => 1, 'FromURL' => 'schoner_artikel', 'ToURL' => 'other'];
 		$db->set_object($seed);
 		$data = $this->page(['ACTION' => 'save', 'ARTICLE' => ['D' => ['parent' => ['Active' => 1]]]], ['Id' => 'parent'], 'POST');
+		$this->assertSame(['Rot', 'S'], $data['R']['ArticleVariantLabels']['red']);
+		$this->assertSame(['Blau', 'L'], $data['R']['ArticleVariantLabels']['blue']);
+		$html = $this->render($data);
+		$this->assertMatchesRegularExpression('/data-article-select="red">[1-9][0-9]* Rot \/ S<\/button>/', $html);
+		$this->assertMatchesRegularExpression('/data-article-select="blue">[1-9][0-9]* Blau \/ L<\/button>/', $html);
+		$this->assertStringContainsString('class="article-edit-variants"', $html);
+		$this->assertStringContainsString('data-article-panel="red" hidden', $html);
 		$expected = ['parent' => 'schoner_artikel_1', 'red' => 'schoner_artikel_rot_s',
 			'blue' => 'schoner_artikel_blau_l', 'own' => 'eigener_titel', 'duplicate' => 'eigener_titel_1'];
 		foreach ($expected as $id => $url) {
@@ -511,6 +626,13 @@ class AdminArticleEditTest extends TestCase {
 		$dom = new \DOMDocument();
 		@$dom->loadHTML('<?xml encoding="UTF-8">' . preg_replace('#<script\b[^>]*>.*?</script>#s', '', $html));
 		$xpath = new \DOMXPath($dom);
+		$this->assertSame(1, $xpath->query('//button[@data-article-select="parent" and @aria-current="true"]')->length);
+		$this->assertSame(1, $xpath->query('//*[@data-article-panel="parent" and not(@hidden)]')->length);
+		$this->assertSame(1, $xpath->query('//*[@data-article-panel="inherited" and @hidden]')->length);
+		$this->assertSame(1, $xpath->query('//select[@data-article-language-select]/option[@value="DE"]')->length);
+		$this->assertSame(1, $xpath->query('//select[@data-article-language-select]/option[@value="EN"]')->length);
+		$this->assertNotSame(0, $xpath->query('//*[@data-article-language="DE" and not(@hidden)]')->length);
+		$this->assertNotSame(0, $xpath->query('//*[@data-article-language="EN" and @hidden]')->length);
 		$this->assertStringContainsString('Bullet &lt;Text&gt;', $html);
 		$this->assertContains('D[ARTICLE][D][parent][ATTRIBUTE][D][bullet][ITEM][D][0][PROPERTY][D][value][LANGUAGE][D][DE][Value]', $_SESSION['Security']['Map']);
 		$this->assertSame(1, $xpath->query('//*[@data-article="inherited"]//*[@data-article-attribute="bullet" and @data-inherited="1"]')->length);
@@ -889,6 +1011,25 @@ class AdminArticleEditTest extends TestCase {
 		$db->set_object($reset);
 		$reloaded = $this->page([], ['Id' => 'parent']);
 		$this->assertSame(['e', 'b', 'a', 'c', 'g', 'f', 'd'], array_keys($reloaded['R']['ArticleAttributes']['parent']));
+	}
+
+	public function testAttributeOrderPrioritizesRoleBeforeSortAndTitle(): void {
+		$seed['ATTRIBUTE']['D'] = [
+			'core-later' => ['Active' => 1, 'Role' => 'Core', 'Sort' => 9, 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Zebra']]]],
+			'core-earlier' => ['Active' => 1, 'Role' => 'Core', 'Sort' => 1, 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Birne']]]],
+			'spec-first' => ['Active' => 1, 'Role' => 'Spec', 'Sort' => -5, 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Äpfel']]]],
+			'spec-unsorted' => ['Active' => 1, 'Role' => 'Spec', 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Ananas']]]],
+			'unclassified' => ['Active' => 1, 'Sort' => -10],
+		];
+		foreach (array_keys($seed['ATTRIBUTE']['D']) as $id) $seed['PRODUCT_TYPE']['D']['main']['ATTRIBUTE']['D'][$id] = ['Active' => 1];
+		$seed['PRODUCT_TYPE']['D']['main']['ATTRIBUTE']['D']['core-later']['Sort'] = 0;
+		$seed['ARTICLE']['D']['parent'] = ['ParentId' => '', 'ProductTypeId' => 'main'];
+		$seed['ARTICLE']['D']['variant'] = ['ParentId' => 'parent'];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$data = $this->page([], ['Id' => 'parent']);
+		$expected = ['core-later', 'core-earlier', 'spec-first', 'spec-unsorted', 'unclassified'];
+		$this->assertSame($expected, array_keys($data['R']['ArticleAttributes']['parent']));
+		$this->assertSame($expected, array_keys($data['R']['ArticleAttributes']['variant']));
 	}
 
 	#[\PHPUnit\Framework\Attributes\WithoutErrorHandler]

@@ -133,6 +133,34 @@ class AccountAddressTest extends TestCase {
 		$this->assertArrayNotHasKey('warehouse', $data['ACCOUNT']['D']['company']['ADDRESS']['D']);
 	}
 
+	public function testDefaultAddressCanBeSavedWithAddressChanges(): void {
+		$input['ACCOUNT']['D']['company'] = [
+			'InvoiceAddressId' => 'warehouse', 'ADDRESS' => ['D' => ['warehouse' => ['City' => 'Dresden']]],
+		];
+		$data = $this->page($input, 'POST');
+		$this->assertTrue($data['R']['AddressPage']['Saved']);
+		$this->assertSame('warehouse', $data['ACCOUNT']['D']['company']['InvoiceAddressId']);
+		$this->assertSame('Dresden', $data['ACCOUNT']['D']['company']['ADDRESS']['D']['warehouse']['City']);
+		$input['ACCOUNT']['D']['company']['ADDRESS']['D']['warehouse'] = ['Active' => '0', 'City' => 'Ungültig'];
+		$data = $this->page($input, 'POST');
+		$this->assertSame('address_error_invoice', $data['R']['AddressPage']['Error']);
+		$this->assertSame('Dresden', $data['ACCOUNT']['D']['company']['ADDRESS']['D']['warehouse']['City']);
+		$input['ACCOUNT']['D']['company']['ADDRESS']['D']['warehouse'] = ['__DELETE__' => '1'];
+		$data = $this->page($input, 'POST');
+		$this->assertSame('address_error_invoice_delete', $data['R']['AddressPage']['Error']);
+		$this->assertArrayHasKey('warehouse', $data['ACCOUNT']['D']['company']['ADDRESS']['D']);
+		$input['ACCOUNT']['D']['company'] = ['InvoiceAddressId' => '__NEW__', 'ADDRESS' => ['D' => ['__NEW__' => $this->fields('Leipzig')]]];
+		$data = $this->page($input, 'POST');
+		$this->assertTrue($data['R']['AddressPage']['Saved']);
+		$id = $data['ACCOUNT']['D']['company']['InvoiceAddressId'];
+		$this->assertSame('Leipzig', $data['ACCOUNT']['D']['company']['ADDRESS']['D'][$id]['City']);
+		$this->assertSame(1, (int)$data['ACCOUNT']['D']['company']['ADDRESS']['D'][$id]['Active']);
+		$input['ACCOUNT']['D']['company'] = ['InvoiceAddressId' => '__NEW__'];
+		$data = $this->page($input, 'POST');
+		$this->assertSame('address_error_invoice', $data['R']['AddressPage']['Error']);
+		$this->assertSame($id, $data['ACCOUNT']['D']['company']['InvoiceAddressId']);
+	}
+
 	public function testInvalidRequestsNeverWriteOtherData(): void {
 		$invalid = $this->fields('Injected');
 		$invalid['City'] = [];
@@ -247,6 +275,7 @@ class AccountAddressTest extends TestCase {
 		$this->assertStringNotContainsString('name="D[', $html);
 		$this->assertContains('D[ACCOUNT][D][company][ADDRESS][D][__NEW__][City]', $_SESSION['Security']['Map']);
 		$this->assertContains('D[ACCOUNT][D][company][ADDRESS][D][office][Active]', $_SESSION['Security']['Map']);
+		$this->assertContains('D[ACCOUNT][D][company][InvoiceAddressId]', $_SESSION['Security']['Map']);
 		$this->assertStringContainsString('name="R[ACTION]"', $html);
 		$this->assertStringNotContainsString('D[ADDRESS_ACTION]', serialize($_SESSION['Security']['Map']));
 		$security = $this->C['Security'];
@@ -254,8 +283,11 @@ class AccountAddressTest extends TestCase {
 		foreach ($this->fields('Leipzig') as $field => $value) {
 			$securePost[$security->getSecurityD("D[ACCOUNT][D][company][ADDRESS][D][__NEW__][$field]")] = $value;
 		}
+		$securePost[$security->getSecurityD('D[ACCOUNT][D][company][InvoiceAddressId]')] = '__NEW__';
 		$saved = $this->page($security->resolveSecureData($securePost), 'POST');
 		$this->assertTrue($saved['R']['AddressPage']['Saved']);
+		$newInvoiceId = $saved['ACCOUNT']['D']['company']['InvoiceAddressId'];
+		$this->assertSame('Leipzig', $saved['ACCOUNT']['D']['company']['ADDRESS']['D'][$newInvoiceId]['City']);
 		$activePath = 'D[ACCOUNT][D][company][ADDRESS][D][office][Active]';
 		$saved = $this->page($security->resolveSecureData([$security->getSecurityD($activePath) => '0']), 'POST');
 		$this->assertSame(0, (int)$saved['ACCOUNT']['D']['company']['ADDRESS']['D']['office']['Active']);
@@ -271,11 +303,19 @@ class AccountAddressTest extends TestCase {
 			$this->assertSame(1, $xpath->query('//*[@data-address-list][contains(@class,"list-group")]')->length);
 			$this->assertSame(3, $xpath->query('//*[@data-address-summary]')->length);
 			$this->assertSame(2, $xpath->query('(//*[@data-address-summary])[1]/div')->length);
+			$this->assertSame(3, $xpath->query('//*[@data-address-card][contains(@class,"border") and contains(@class,"rounded")]')->length);
+			$this->assertSame(4, $xpath->query('//details[@data-address-editor]')->length);
+			$this->assertSame(4, $xpath->query('//button[@data-address-cancel]')->length);
+			$this->assertSame(3, $xpath->query('//details[@data-address-editor]/summary[@aria-label="Bearbeiten"]/i[contains(@class,"fa-pen")]')->length);
+			$this->assertSame(3, $xpath->query('//button[@data-address-mark][@aria-label="Löschen"]/i[contains(@class,"fa-trash")]')->length);
 			$this->assertSame(0, $xpath->query('//*[contains(@class,"col-xl-6")]')->length);
 			$this->assertSame(0, $xpath->query('//form//form')->length);
 			$this->assertSame(4, $xpath->query('//input[contains(@id,"-City")][@required]')->length);
 			$this->assertSame(3, $xpath->query('//input[@data-address-delete][@disabled]')->length);
-			$this->assertSame(3, $xpath->query('//input[@type="checkbox"]')->length);
+			$this->assertSame(7, $xpath->query('//input[@type="checkbox"]')->length);
+			$this->assertSame(0, $xpath->query('//*[@data-address-actions]//input[@type="checkbox"]')->length);
+			$this->assertSame(1, $xpath->query('//details[@data-address-editor]//input[@type="checkbox" and @value="office" and @checked and @disabled]')->length);
+			$this->assertSame(1, $xpath->query('//details[@data-address-new]//input[@type="checkbox" and @value="__NEW__"]')->length);
 			$this->assertSame(0, $xpath->query('//input[contains(@name,"ADDRESS_ACTION")]')->length);
 		} finally {
 			libxml_clear_errors();

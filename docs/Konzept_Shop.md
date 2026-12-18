@@ -157,9 +157,13 @@ Die Seite `admin__attribute.list` pflegt den Attribut-Pool mit Suche und einem
 Section-Filter ueber Tabs. Nur Sections mit vorhandenen Attributen erscheinen;
 Attribute ohne Section stehen unter `Unsortiert`. Suche und bestehende
 Sortierung gelten innerhalb des gewaehlten Tabs. Im Attributdialog laesst sich
-die Section aus den registrierten Pattern-Enums setzen oder leeren.
+die Section und die Rolle (`Core` oder `Spec`) aus den registrierten
+Pattern-Enums setzen oder leeren. `Core` kennzeichnet Kernattribute, `Spec`
+Merkmale; bestehende Attribute ohne Rolle bleiben unveraendert.
 Die Produkttyp-Zuordnung bietet nur aktive Poolattribute mit Section `ARTICLE`
 fuer neue Zuordnungen an; vorhandene und geerbte Zuordnungen bleiben erhalten.
+Die Tabelle zeigt Aktivstatus, ID-Kopiersymbol, Titel und Rolle; der Tooltip
+des Symbols zeigt die ID und ein Klick kopiert sie in die Zwischenablage.
 
 Die Seite verwendet ein
 verschiebbares Fenster fuer ATTRIBUTE und PROPERTYs. Uebernehmen speichert
@@ -194,6 +198,25 @@ voraus; das Anhaengen von Unterpfaden an einen registrierten SD-Praefix entfaell
 
 ## Artikelbearbeitung: Items, Properties und Varianten
 
+Die kompakte Artikelbearbeitung zeigt links den Hauptartikel und seine
+Varianten. Die Variantenbeschriftung kombiniert die Werte der am Hauptartikel
+gewaehlten `VarianteGroup`-Attribute; ohne Wert erscheint die Varianten-ID.
+Varianten sind fortlaufend nummeriert und getrennt scrollbar, waehrend der
+Hauptartikel sichtbar bleibt; beim Ueberfahren werden sie hervorgehoben.
+Der Artikel-Tab zeigt jeweils den ausgewaehlten, bereits geladenen Datensatz.
+Der Set-Tab verwaltet dessen `ArticleSet.ITEM`-Eintraege mit `ArticleId`,
+`Stock` und `Unit`. Einzelartikel und Varianten lassen sich ueber Artikel-ID
+oder eindeutige Artikelnummer hinzufuegen; Artikel mit Varianten sind nicht
+als Set-Bestandteil zulaessig. Hinzufuegen, Mengen- und Einheitsaenderungen
+sowie Entfernen werden erst mit dem Artikel gespeichert. Die Tabelle zeigt
+Aktivstatus, Bild, Artikelnummer, Titel, Preis und internen Bestand.
+Varianten zeigen Set-Eintraege des Hauptartikels zusaetzlich zu ihren eigenen;
+geerbte Eintraege koennen nicht einzeln fuer eine Variante entfernt werden.
+Attributzuordnung, Property-Aktivstatus und Item-Grenzen bleiben massgeblich.
+Die feste Sprachauswahl DE/EN blendet die vorhandenen sprachabhaengigen
+Felder einschliesslich neuer Eintraege um, ohne neu zu laden. Welche Felder
+vorhanden sind, richtet sich weiterhin nach den aktiven Shop-Sprachen.
+
 `admin__article.edit` verwendet `ProductTypeId`: Zugeordnete Attribute und ihre
 Einstellungen werden vom Pool ueber die Vorfahren bis zum konkreten
 Produkttyp vererbt. Naeher gesetzte Werte wie `Active`, `Required`, `I18n`,
@@ -210,10 +233,11 @@ Bestaetigung zur Loeschung beim Speichern, unabhaengig von Pflichtwerten und
 Item-Minimum. Zugeordnete Attribute bleiben fuer neue Eingaben sichtbar.
 Varianten behalten geerbte Vaterwerte; beim Loeschen werden auch zum Attribut
 gehoerende eigene Bildstatus entfernt, nicht aber Dateien.
-Fuer die Attributreihenfolge gilt der naechste gesetzte `Sort`-Wert der
-Produkttyphierarchie, sonst der Wert aus dem Attributpool. Fehlende Werte
-stehen nach gesetzten Zahlen; bei gleichem oder fehlendem Wert entscheidet
-der deutsche Titel, ersatzweise die ID.
+Fuer die Attributreihenfolge stehen zuerst `Core`, dann `Spec` und zuletzt
+Attribute ohne bekannte Rolle. Innerhalb dieser Gruppen gilt der naechste
+gesetzte `Sort`-Wert der Produkttyphierarchie, sonst der Wert aus dem
+Attributpool. Fehlende Werte stehen nach gesetzten Zahlen; bei gleichem oder
+fehlendem Wert entscheidet der deutsche Titel, ersatzweise die ID.
 Auswahlwerte werden pro Produkttypebene gemaess `EnumState` verarbeitet,
 ohne Modus stehen tiefere Werte zuerst. Artikelwerte liegen ausschliesslich
 unter `ATTRIBUTE.D[id].ITEM.D[id].PROPERTY.D[id]`. Ein lokalisierter Wert
@@ -616,15 +640,18 @@ spaeteren Umsetzung festgelegt.
   gelistet, einschliesslich im Checkout gespeicherter Anschriften; keine
   Bestell-Snapshots oder Benutzeradressen werden als Adressbucheintraege ergaenzt.
 - Adressen koennen angelegt, bearbeitet, aktiviert und deaktiviert werden.
-  Sie erscheinen als Liste ueber die gesamte Breite: Name und Status oben,
-  Anschrift und Kontaktdaten darunter, bei wenig Platz umbrechend.
-  Der Aktivstatus wird per Checkbox und Speichern geaendert. Neue Adressen
+  Sie erscheinen als umrahmte Liste ueber die gesamte Breite; Bearbeiten und
+  Anlegen zeigen das vorhandene Adressformular in einer eigenen Ansicht.
+  Name, Anschrift und Kontaktdaten bleiben bei wenig Platz umbrechend.
+  Der Aktivstatus wird im Bearbeitungsformular geaendert. Neue Adressen
   erhalten eine kollisionsgepruefte dezimale CRC32-ID aus dem Zeitstempel in
   Millisekunden und sind aktiv; Vorname, Nachname, Strasse, Hausnummer, PLZ, Ort
   und Laendercode sind im Formular als Pflichtfelder markiert. Telefon und
   E-Mail sind optional. CData prueft derzeit keine Pflichtfelder; direkte
   Anfragen koennen die Formularvalidierung umgehen.
-- Aktive Adressen koennen als Standard-Rechnungsadresse ausgewaehlt werden.
+- Aktive Adressen koennen beim Bearbeiten oder Anlegen per Checkbox als
+  Standard-Rechnungsadresse ausgewaehlt werden; die aktuelle Auswahl bleibt
+  bis zur Auswahl einer anderen aktiven Adresse bestehen.
   Ein bestehender Standard bleibt bei Deaktivierung erhalten. Vor dessen
   Loeschung muss bei vorhandener anderer aktiver Adresse ein anderer Standard
   gewaehlt werden; andernfalls wird der Verweis beim Loeschen entfernt.
@@ -650,6 +677,8 @@ bei genau einer eigenen Liste direkt hinzugefuegt und bei mehreren eine Auswahl
 angeboten. Bereits enthaltene Artikel bleiben unveraendert. Listen lassen sich
 anlegen, umbenennen und nach Bestaetigung loeschen; Artikel lassen sich
 entfernen und ihre Mengen bearbeiten.
+Die Listen werden als Tabs angezeigt. „Neue Liste“ legt unmittelbar eine
+Liste mit diesem Standardnamen an; der bestehende Editor erlaubt das Umbenennen.
 Die Artikel erscheinen tabellarisch mit Bild, Artikelnummer, Titel und
 gewuenschter Menge. Artikelwerte stammen aus den Item-/Property-Attributen;
 Varianten beruecksichtigen Vaterwerte und die bestehende Bildvererbung.
@@ -682,6 +711,18 @@ Steuern werden zum Bestellzeitpunkt als historische Momentaufnahme
 gespeichert. Spaetere Aenderungen an Usern, Accounts, Adressen oder Artikeln
 duerfen bestehende Bestellungen nicht nachtraeglich umschreiben.
 Das Entfernen einer Mitgliedschaft entfernt keine Bestellhistorie.
+
+Die Bestelluebersicht zeigt Datum, Bestellnummer, historischen Gesamtbetrag
+und aktuelle Artikelbilder. Der Nachkauf uebernimmt die bestellten Mengen
+in den bestehenden Session-Warenkorb und verwendet dieselben Mengen- und
+Verfuegbarkeitsregeln wie das Hinzufuegen auf der Artikelseite. Nicht mehr
+verfuegbare oder nach diesen Regeln ungueltige Positionen werden ausgelassen.
+Die Uebersicht meldet, ob mindestens ein Artikel uebernommen wurde.
+Bestellstatus und Rechnungslink sind noch nicht umgesetzt.
+Die Bestelldetails zeigen links Zahlungspositionen und Gesamtbetrag sowie
+die Rechnungsadresse. Rechts erscheint jedes Paket mit Versandart,
+Sendungsnummer, zugeordneten Artikelmengen und eigener Lieferadresse. Ohne Zuordnung werden
+keine Artikel als Paketinhalt angenommen; Artikelbilder sind aktuelle Bilder.
 
 Die Administration listet unter `admin__order.list` Bestellungen aller
 Shop-Accounts mit Nummer, Datum, Kundenkonto, Bestellwert und Trackingnummern.
@@ -774,12 +815,12 @@ der Session. Jeder `ShippingMethode`-Item ist eine eigene Versandoption;
 `BasisPrice` faellt genau einmal je Bestellung an. Warenkorb, Schritt 2 und
 Bestellabschluss verwenden dieselbe Packpruefung mit `dvdoug/boxpacker` v4
 (PHP mindestens 8.2). Jede Versandoption wird separat geprueft; der gesamte
-Warenkorb muss in genau ein Paket passen. Es werden ausschliesslich Items mit
-`Type=Package` aus `Dimensions` und `Weights` verwendet, mit bestehender
-Variantenvererbung nach Item-ID. `Dimensions.Lenght` (bestehende Schreibweise),
-`Width` und `Height` werden anhand von `Unit` mm/cm/dm/m in mm umgerechnet,
-`Weights.Weight` anhand g/kg in Gramm. Unit-Felder sind Selects, keine Checkboxen.
-Produktmasse (`Product`) sind kein Ersatz fuer fehlende Paketdaten.
+Warenkorb muss in genau ein Paket passen. Die Paketdaten stammen aus dem
+ersten Item von `PackageDimensions` und `PackageWeight`, mit bestehender
+Variantenvererbung nach Item-ID. `Length`, `Width` und `Height` werden jeweils
+mit `LengthUnit`, `WidthUnit` bzw. `HeightUnit` in mm umgerechnet (mm/cm/dm);
+`PackageWeight.Value` wird anhand von `Unit` in Gramm umgerechnet (g/kg).
+Artikelmasse und Artikelgewicht sind kein Ersatz fuer fehlende Paketdaten.
 BoxPacker verwendet ganze Millimeter/Gramm; Artikelwerte werden aufgerundet,
 Versandgrenzen abgerundet. Es werden nur positive, gueltige Paketdaten und
 ganze Packstueckmengen verarbeitet; Artikel duerfen frei gedreht werden.

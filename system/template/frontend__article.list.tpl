@@ -152,9 +152,6 @@
 								<span class="text-body fw-bold">{if $D.R.ArticlePrices[$kART].sale}{i18n key="article_list_sale"}: {/if}{if $D.R.ArticlePrices[$kART].from}{i18n key="article_list_from"} {/if}{$D.R.ArticlePrices[$kART].current|escape} €</span>
 							{/if}
 						</div>
-						<div>
-							<a class="btn btn-primary btn-sm" href="{$D.R.ArticleListUrls[$kART]|escape}">&#128270; View</a>
-						</div>
 					</div>
 				</div>
 

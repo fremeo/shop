@@ -43,7 +43,24 @@
 				</form>
 			</div>
 		{/if}
+		<div class="d-flex flex-wrap align-items-start gap-3 mb-3">
+			<nav class="flex-grow-1" aria-label="{i18n key='memo_title'}">
+				<ul class="nav nav-tabs">
+					{foreach $lists as $id => $list}
+						<li class="nav-item"><a class="nav-link{if (string)$D.R.MemoPage.SelectedId === (string)$id} active{/if}" href="?R[Page]=account__memo&amp;R[ModuleId]=fremeo/shop&amp;R[MemoId]={$id|escape:'url'}"{if (string)$D.R.MemoPage.SelectedId === (string)$id} aria-current="page"{/if}>{$list.Name|default:''|escape}</a></li>
+					{/foreach}
+				</ul>
+			</nav>
+			<form method="post">
+				{memo_route}
+				<input type="hidden" name="R[ACTION]" value="memoCreate">
+				{capture assign=memoDefaultName}{i18n key="memo_default_name"}{/capture}
+				{input p=['type'=>'hidden', 'name'=>"D[ACCOUNT][D][{$accountId}][MEMO][D][__NEW__][Name]", 'value'=>$memoDefaultName|escape, 'ischanged'=>1]}
+				<button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> {i18n key="memo_create"}</button>
+			</form>
+		</div>
 		{foreach $lists as $id => $list}
+			{if (string)$D.R.MemoPage.SelectedId === (string)$id}
 				{$editable = $D.R.MemoPage.CanManageAll || (string)($list.UserId|default:'') === (string)$D.SESSION.UserId}
 				<section class="card mb-3"><div class="card-body">
 					<h2 class="h5">{$list.Name|default:''|escape}</h2>
@@ -117,13 +134,7 @@
 					</table>
 					</div>
 				</div></section>
+			{/if}
 		{/foreach}
-		<form method="post">
-			{memo_route}
-			<input type="hidden" name="R[ACTION]" value="memoCreate">
-			<label for="memo-new" class="form-label">{i18n key="memo_new_name"}</label>
-			{input p=['type'=>'text', 'id'=>'memo-new', 'name'=>"D[ACCOUNT][D][{$accountId}][MEMO][D][__NEW__][Name]", 'value'=>'', 'required'=>true, 'always_submit'=>true]}
-			<button type="submit" class="btn btn-primary mt-2">{i18n key="memo_create"}</button>
-		</form>
 	{/if}
 {/block}

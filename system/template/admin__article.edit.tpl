@@ -16,7 +16,7 @@
 				{$value = $node.LANGUAGE.D[$lang].Value|default:''}
 				{$parentValue = $parentNode.LANGUAGE.D[$lang].Value|default:''}
 			{/if}
-			<div class="flex-grow-1" style="flex-basis:12rem;min-width:0">
+			<div class="flex-grow-1" style="flex-basis:12rem;min-width:0"{if $lang != ''} data-article-language="{$lang|escape}"{if $lang != 'DE'} hidden{/if}{/if}>
 				{if $label != '' || $lang != ''}<small class="d-block text-body-secondary text-break">{$label|escape} {$lang|escape}{if $override.Required|default:$definition.Required|default:0} *{/if}</small>{/if}
 				{if ($parentNode && $value === '' && in_array($type, ['multiselect', 'datetime', 'fileinput'])) || ($inherited && $type == 'fileinput')}
 					<span class="d-block text-break" style="white-space:pre-wrap">{$parentValue|escape}</span>
@@ -76,6 +76,76 @@
 	</div>
 {/function}
 
+{function name="article_set_row" articleId="" itemId="" item=[] parentItem=[] inherited=false definition=[] overrides=[]}
+	{$path = "D[ARTICLE][D][{$articleId}][ATTRIBUTE][D][ArticleSet][ITEM][D][{$itemId}]"}
+	{$reference = $item.PROPERTY.D.ArticleId.Value|default:$parentItem.PROPERTY.D.ArticleId.Value|default:''}
+	{$candidate = $D.R.ArticleSetCandidates[$reference]|default:[]}
+	<tr data-set-item data-set-item-id="{$itemId|escape}">
+		<td>
+			{if !$inherited}
+				<input type="hidden" name="{$D.C.Security->registerSecurityD($path)|escape}" value="__DELETE__" data-set-delete disabled>
+				<button type="button" class="btn btn-outline-danger btn-sm py-0 px-1" data-set-remove title="{i18n key='article_edit_remove_item'}" aria-label="{i18n key='article_edit_remove_item'}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+			{/if}
+		</td>
+		<td data-set-active>{if $reference != '' && isset($D.R.ArticleSetCandidates[$reference]) && $candidate.active}<i class="fa-solid fa-check" aria-label="{i18n key='article_edit_active'}"></i>{/if}</td>
+		<td data-set-id class="text-break">{$reference|escape}</td>
+		<td data-set-image>{if $reference != '' && isset($D.R.ArticleSetCandidates[$reference]) && $candidate.image != ''}<img src="file/{$candidate.image|escape}_50x50.jpg" alt="" width="40" height="40" style="object-fit:contain">{/if}</td>
+		<td data-set-sku class="text-break">{$candidate.sku|default:''|escape}</td>
+		<td data-set-title class="text-break">{$candidate.title|default:''|escape}</td>
+		<td data-set-price>{$candidate.price|default:''|escape}</td>
+		<td data-set-stock>{$candidate.stock|default:''|escape}</td>
+		<td>
+			<input type="hidden" name="{$D.C.Security->registerSecurityD("{$path}[PROPERTY][D][ArticleId][Value]")|escape}" value="{$item.PROPERTY.D.ArticleId.Value|default:''|escape}" ischanged="0" data-set-reference>
+			{if isset($definition.PROPERTY.D.Stock) && ($overrides.Stock.Active|default:$definition.PROPERTY.D.Stock.Active|default:1)}
+				{input p=['name' => "{$path}[PROPERTY][D][Stock][Value]", 'type' => 'number', 'value' => $item.PROPERTY.D.Stock.Value|default:''|escape, 'placeholder' => $parentItem.PROPERTY.D.Stock.Value|default:''|escape, 'step' => 'any']}
+			{else}{$item.PROPERTY.D.Stock.Value|default:$parentItem.PROPERTY.D.Stock.Value|default:''|escape}{/if}
+		</td>
+		<td>
+			{if isset($definition.PROPERTY.D.Unit) && ($overrides.Unit.Active|default:$definition.PROPERTY.D.Unit.Active|default:1)}
+				{$unitOptions = $D.R.ArticleEnumOptions->resolve($definition.PROPERTY.D.Unit|default:[], $overrides.Unit|default:[], '')}
+				{foreach $unitOptions as $key => $option}{$unitOptions[$key] = $option|escape}{/foreach}
+				{input p=['name' => "{$path}[PROPERTY][D][Unit][Value]", 'type' => 'select', 'value' => $item.PROPERTY.D.Unit.Value|default:''|escape, 'option' => $unitOptions]}
+			{else}{$item.PROPERTY.D.Unit.Value|default:$parentItem.PROPERTY.D.Unit.Value|default:''|escape}{/if}
+			{if $parentItem.PROPERTY.D.Unit.Value|default:''}<small class="text-body-secondary">{$parentItem.PROPERTY.D.Unit.Value|escape}</small>{/if}
+		</td>
+	</tr>
+{/function}
+
+{function name="article_set" articleId="" article=[] parent=[] attributes=[]}
+	{$definition = $attributes.ArticleSet|default:[]}
+	{$assignment = $D.R.ArticleAssignments[$articleId].ArticleSet|default:[]}
+	{$ownItems = $article.ATTRIBUTE.D.ArticleSet.ITEM.D|default:[]}
+	{$parentItems = $parent.ATTRIBUTE.D.ArticleSet.ITEM.D|default:[]}
+	{$overrides = $assignment.PROPERTY.D|default:[]}
+	{$setAvailable = ($definition && !($definition._Missing|default:false)) && (isset($D.R.ArticleAssignments[$articleId].ArticleSet) && ($assignment.Active|default:$definition.Active|default:0) || isset($article.ATTRIBUTE.D.ArticleSet) || isset($parent.ATTRIBUTE.D.ArticleSet))}
+	{$setAddAvailable = isset($definition.PROPERTY.D.ArticleId) && isset($definition.PROPERTY.D.Stock) && ($overrides.ArticleId.Active|default:$definition.PROPERTY.D.ArticleId.Active|default:1) && ($overrides.Stock.Active|default:$definition.PROPERTY.D.Stock.Active|default:1)}
+	<div data-set-article="{$articleId|escape}" data-set-min="{$assignment.ItemMin|default:$definition.ItemMin|default:''|escape}" data-set-max="{$assignment.ItemMax|default:$definition.ItemMax|default:''|escape}">
+		{if $setAvailable}
+			<div class="d-flex flex-wrap gap-2 mb-2">
+				<input type="search" class="form-control form-control-sm w-auto" data-set-search list="articleSetCandidates" placeholder="{i18n key='article_edit_set_search'}" aria-label="{i18n key='article_edit_set_search'}">
+				{if $setAddAvailable}<button type="button" class="btn btn-outline-primary btn-sm" data-set-add title="{i18n key='article_edit_set_add'}" aria-label="{i18n key='article_edit_set_add'}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>{/if}
+				<span class="text-danger" data-set-error hidden>{i18n key="article_edit_set_not_found"}</span>
+			</div>
+			<div class="table-responsive">
+				<table class="table table-sm">
+					<thead><tr><th></th><th>{i18n key="article_edit_active"}</th><th>{i18n key="article_edit_set_article_id"}</th><th>{i18n key="article_edit_set_image"}</th><th>{i18n key="article_edit_set_sku"}</th><th>{i18n key="article_edit_set_title"}</th><th>{i18n key="article_edit_set_price"}</th><th>{i18n key="article_edit_set_inventory"}</th><th>{i18n key="article_edit_set_stock"}</th><th>{i18n key="article_edit_set_unit"}</th></tr></thead>
+					<tbody data-set-items>
+						{foreach $parentItems as $itemId => $parentItem}
+							{article_set_row articleId=$articleId itemId=$itemId item=$ownItems[$itemId]|default:[] parentItem=$parentItem inherited=true definition=$definition overrides=$overrides}
+						{/foreach}
+						{foreach $ownItems as $itemId => $item}
+							{if !isset($parentItems[$itemId])}{article_set_row articleId=$articleId itemId=$itemId item=$item definition=$definition overrides=$overrides}{/if}
+						{/foreach}
+					</tbody>
+				</table>
+			</div>
+			{if $setAddAvailable}<template data-set-template>{article_set_row articleId=$articleId itemId=$D.R.ArticleSetDraftItems[$articleId] definition=$definition overrides=$overrides}</template>{/if}
+		{else}
+			<p class="text-body-secondary">{i18n key="article_edit_set_unassigned"}</p>
+		{/if}
+	</div>
+{/function}
+
 {function name="article_form" articleId="" article=[] parent=[] languages=[] attributes=[] variant=false}
 	{$path = "D[ARTICLE][D][{$articleId}]"}
 	{$assignments = $D.R.ArticleAssignments[$articleId]|default:[]}
@@ -85,6 +155,7 @@
 		<tbody>
 			<tr><th scope="row">{i18n key="article_edit_active"}</th><td>{input p=['name' => "{$path}[Active]", 'type' => 'checkbox', 'value' => $article.Active|default:0]}</td></tr>
 			{foreach $attributes as $attributeId => $attribute}
+				{if $attributeId == 'ArticleSet' && !($attribute._Missing|default:false)}{continue}{/if}
 				{$assigned = $assignments[$attributeId]|default:[]}
 				{$hasOwn = isset($article.ATTRIBUTE.D[$attributeId])}
 				{$hasParent = isset($parent.ATTRIBUTE.D[$attributeId])}
@@ -128,8 +199,10 @@
 										<div class="mb-2"><small>{$propertyId|escape}</small>
 											{if isset($property.Value)}{input p=['name' => "{$attributePath}[ITEM][D][{$itemId}][PROPERTY][D][{$propertyId}][Value]", 'type' => 'text', 'value' => $property.Value|escape]}{/if}
 											{foreach $property.LANGUAGE.D|default:[] as $lang => $entry}
-												<small>{$lang|escape}</small>
-												{input p=['name' => "{$attributePath}[ITEM][D][{$itemId}][PROPERTY][D][{$propertyId}][LANGUAGE][D][{$lang}][Value]", 'type' => 'text', 'value' => $entry.Value|default:''|escape]}
+												<div data-article-language="{$lang|escape}"{if $lang != 'DE'} hidden{/if}>
+													<small>{$lang|escape}</small>
+													{input p=['name' => "{$attributePath}[ITEM][D][{$itemId}][PROPERTY][D][{$propertyId}][LANGUAGE][D][{$lang}][Value]", 'type' => 'text', 'value' => $entry.Value|default:''|escape]}
+												</div>
 											{/foreach}
 										</div>
 									{/foreach}
@@ -169,27 +242,215 @@
 			{if $D.R.ArticleEditError == 'limits'}{i18n key="article_edit_limits_error"}
 			{elseif $D.R.ArticleEditError == 'required'}{i18n key="article_edit_required_error"}
 			{elseif $D.R.ArticleEditError == 'upload'}{i18n key="article_edit_upload_error"}
+			{elseif $D.R.ArticleEditError == 'set_article'}{i18n key="article_edit_set_not_found"}
 			{else}{i18n key="article_edit_structure_error"}{/if}
 		</div>
 	{/if}
-	<form method="post" enctype="multipart/form-data" id="articleEditForm" data-draft-error="{$draftError|escape}" data-delete-attribute-confirm="{$deleteAttributeConfirm|escape}">
+	<style>
+		#articleEditForm { display: flex; flex-direction: column; min-height: 100%; }
+		.article-edit-layout { flex: 1; display: grid; grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr); font-size: .875rem; }
+		.article-edit-sidebar { min-width: 0; background: #303030; }
+		.article-edit-nav { position: sticky; top: 0; align-self: start; display: flex; flex-direction: column; max-height: calc(100vh - 8rem); background: #303030; padding: .35rem 0; }
+		.article-edit-nav button { display: block; width: 100%; padding: .3rem .6rem; border: 0; background: transparent; color: #fff; text-align: left; overflow-wrap: anywhere; }
+		.article-edit-nav button:hover:not([aria-current="true"]) { background: #354d73; }
+		.article-edit-nav button[aria-current="true"] { background: #2865cc; }
+		.article-edit-variants { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+		.article-edit-main { min-width: 0; }
+		.article-edit-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .5rem; background: #303030; color: #fff; }
+		.article-edit-tab { padding: .25rem .75rem; border: 0; background: transparent; color: #fff; }
+		.article-edit-tab[aria-selected="true"] { background: #2865cc; }
+		.article-edit-content { padding: .4rem .6rem; }
+		.article-edit-content .table { font-size: .875rem; }
+		.article-edit-content .table > :not(caption) > * > * { padding: .3rem; }
+		.article-edit-content .form-control, .article-edit-content .form-select { font-size: .875rem; padding: .2rem .4rem; }
+		.article-edit-layout [hidden] { display: none !important; }
+		@media (max-width: 575px) {
+			.article-edit-layout { display: block; }
+			.article-edit-sidebar { position: sticky; top: 0; z-index: 1; }
+			.article-edit-nav { position: static; flex-direction: row; flex-wrap: wrap; max-height: 13rem; }
+			.article-edit-variants { display: flex; flex-wrap: wrap; max-height: 8rem; }
+			.article-edit-nav button { width: auto; }
+			.article-edit-content .table { table-layout: fixed; }
+		}
+	</style>
+	<form method="post" enctype="multipart/form-data" id="articleEditForm" data-draft-error="{$draftError|escape}" data-delete-attribute-confirm="{$deleteAttributeConfirm|escape}" data-active-label="{i18n key='article_edit_active'}">
 		<input type="hidden" name="{$D.C.Security->registerSecurityD('D[ACTION]')|escape}" value="save">
+		<div class="article-edit-layout">
+			<div class="article-edit-sidebar">
+			<nav class="article-edit-nav" aria-label="{i18n key='article_edit_navigation'}">
+				{if ($D.R.ACTION|default:'') == 'new'}
+					<button type="button" data-article-select="{$D.R.Id|escape}" aria-current="true">{i18n key="article_edit_parent"}</button>
+				{else}
+					{foreach $D.ARTICLE.ParentId.D[''].ARTICLE.D|default:[] as $articleId => $article}
+						<button type="button" data-article-select="{$articleId|escape}" aria-current="true">{i18n key="article_edit_parent"}</button>
+						<div class="article-edit-variants">
+							{foreach $D.ARTICLE.ParentId.D[$articleId].ARTICLE.D|default:[] as $variantId => $variant}
+								<button type="button" data-article-select="{$variantId|escape}">{$variant@iteration} {$D.R.ArticleVariantLabels[$variantId]|default:[]|implode:' / '|default:$variantId|escape}</button>
+							{/foreach}
+						</div>
+					{/foreach}
+				{/if}
+			</nav>
+			</div>
+			<div class="article-edit-main">
+				<div class="article-edit-toolbar">
+					<div role="tablist">
+						<button type="button" class="article-edit-tab" role="tab" aria-selected="true" data-article-tab="article">{i18n key="article_edit_tab"}</button>
+						<button type="button" class="article-edit-tab" role="tab" aria-selected="false" data-article-tab="set">{i18n key="article_edit_set_tab"}</button>
+					</div>
+					<select class="form-select form-select-sm w-auto" data-article-language-select aria-label="{i18n key='article_edit_language'}">
+						<option value="DE">Deutsch</option>
+						<option value="EN">English</option>
+					</select>
+				</div>
+				<div class="article-edit-content">
 		{if ($D.R.ACTION|default:'') == 'new'}
 			<input type="hidden" name="{$D.C.Security->registerSecurityD('D[_ID]')|escape}" value="{$D['_ID']|escape}" data-new-id>
-			{article_form articleId=$D.R.Id article=$D.ARTICLE.D[$D.R.Id]|default:[] attributes=$D.R.ArticleAttributes[$D.R.Id]|default:[] languages=$languages}
+			<div data-article-panel="{$D.R.Id|escape}">
+				<div data-article-view="article">{article_form articleId=$D.R.Id article=$D.ARTICLE.D[$D.R.Id]|default:[] attributes=$D.R.ArticleAttributes[$D.R.Id]|default:[] languages=$languages}</div>
+				<div data-article-view="set" hidden>{article_set articleId=$D.R.Id article=$D.ARTICLE.D[$D.R.Id]|default:[] attributes=$D.R.ArticleAttributes[$D.R.Id]|default:[]}</div>
+			</div>
 		{else}
 			{foreach $D.ARTICLE.ParentId.D[''].ARTICLE.D|default:[] as $articleId => $article}
-				{article_form articleId=$articleId article=$article attributes=$D.R.ArticleAttributes[$articleId]|default:[] languages=$languages}
+				<div data-article-panel="{$articleId|escape}">
+					<div data-article-view="article">{article_form articleId=$articleId article=$article attributes=$D.R.ArticleAttributes[$articleId]|default:[] languages=$languages}</div>
+					<div data-article-view="set" hidden>{article_set articleId=$articleId article=$article attributes=$D.R.ArticleAttributes[$articleId]|default:[]}</div>
+				</div>
 				{foreach $D.ARTICLE.ParentId.D[$articleId].ARTICLE.D|default:[] as $variantId => $variant}
-					{article_form articleId=$variantId article=$variant parent=$article attributes=$D.R.ArticleAttributes[$variantId]|default:[] languages=$languages variant=true}
+					<div data-article-panel="{$variantId|escape}" hidden>
+						<div data-article-view="article">{article_form articleId=$variantId article=$variant parent=$article attributes=$D.R.ArticleAttributes[$variantId]|default:[] languages=$languages variant=true}</div>
+						<div data-article-view="set" hidden>{article_set articleId=$variantId article=$variant parent=$article attributes=$D.R.ArticleAttributes[$variantId]|default:[]}</div>
+					</div>
 				{/foreach}
 			{/foreach}
 		{/if}
+				</div>
+			</div>
+		</div>
 	</form>
+	<datalist id="articleSetCandidates">
+		{foreach $D.R.ArticleSetCandidates|default:[] as $candidateId => $candidate}
+			<option value="{$candidateId|escape}">{$candidate.sku|escape} {$candidate.title|escape}</option>
+		{/foreach}
+	</datalist>
+	<script type="application/json" id="articleSetData">{json_encode($D.R.ArticleSetCandidates|default:[], 15) nofilter}</script>
 	<script>
 	{literal}
 	(() => {
 		const form = document.getElementById('articleEditForm');
+		const setCandidates = JSON.parse(document.getElementById('articleSetData').textContent);
+		form.querySelectorAll('[data-article-tab]').forEach(tab => {
+			tab.addEventListener('click', () => {
+				form.querySelectorAll('[data-article-tab]').forEach(button => button.setAttribute('aria-selected', String(button === tab)));
+				form.querySelectorAll('[data-article-view]').forEach(view => { view.hidden = view.dataset.articleView !== tab.dataset.articleTab; });
+			});
+		});
+		const updateSet = section => {
+			const items = section.querySelectorAll('[data-set-items] > [data-set-item]:not([hidden])');
+			const add = section.querySelector('[data-set-add]');
+			if (add) add.disabled = add.dataset.pending === '1' || (section.dataset.setMax !== '' && items.length >= Number(section.dataset.setMax));
+			items.forEach((item, index) => {
+				const remove = item.querySelector('[data-set-remove]');
+				if (!remove) return;
+				const protectedItem = section.dataset.setMin !== '' && (items.length <= Number(section.dataset.setMin) || (Number(section.dataset.setMin) === 1 && index === 0));
+				remove.hidden = protectedItem;
+				remove.disabled = protectedItem;
+			});
+		};
+		form.querySelectorAll('[data-set-article]').forEach(updateSet);
+		form.addEventListener('click', async event => {
+			const button = event.target.closest('[data-set-add], [data-set-remove]');
+			if (!button || button.disabled) return;
+			const section = button.closest('[data-set-article]');
+			if (button.hasAttribute('data-set-remove')) {
+				const item = button.closest('[data-set-item]');
+				if (item.hasAttribute('data-set-draft')) item.remove();
+				else {
+					item.hidden = true;
+					item.querySelectorAll('input, select, textarea').forEach(input => { input.disabled = !input.hasAttribute('data-set-delete'); });
+				}
+				updateSet(section);
+				return;
+			}
+			const search = section.querySelector('[data-set-search]');
+			const query = search.value.trim();
+			const matches = Object.entries(setCandidates).filter(([id, candidate]) => id === query || String(candidate.sku).toLocaleLowerCase() === query.toLocaleLowerCase());
+			const exact = matches.find(([id]) => id === query);
+			const selected = exact || (matches.length === 1 ? matches[0] : null);
+			section.querySelector('[data-set-error]').hidden = Boolean(selected && query);
+			if (!selected || !query) return;
+			button.dataset.pending = '1';
+			updateSet(section);
+			try {
+				let template = section.querySelector('template[data-set-template]');
+				if (!template.content.firstElementChild) {
+					const url = new URL(location.href);
+					const newId = form.querySelector('[data-new-id]');
+					if (newId) url.searchParams.set('R[DraftArticle]', newId.value);
+					const response = await fetch(url, {cache: 'no-store'});
+					if (!response.ok) throw new Error();
+					const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+					template = page.querySelector(`[data-set-article="${CSS.escape(section.dataset.setArticle)}"] template[data-set-template]`);
+					if (!template) throw new Error();
+				}
+				const item = template.content.firstElementChild;
+				template.content.removeChild(item);
+				item.dataset.setDraft = '';
+				item.querySelectorAll('script').forEach(script => script.remove());
+				item.querySelectorAll('select').forEach(select => { select.defaultValue = select.value; });
+				item.querySelector('[data-set-id]').textContent = selected[0];
+				if (selected[1].active) {
+					const active = document.createElement('i');
+					active.className = 'fa-solid fa-check';
+					active.setAttribute('aria-label', form.dataset.activeLabel);
+					item.querySelector('[data-set-active]').append(active);
+				}
+				if (selected[1].image) {
+					const image = document.createElement('img');
+					image.src = 'file/' + encodeURIComponent(selected[1].image) + '_50x50.jpg';
+					image.alt = '';
+					image.width = image.height = 40;
+					image.style.objectFit = 'contain';
+					item.querySelector('[data-set-image]').append(image);
+				}
+				item.querySelector('[data-set-sku]').textContent = selected[1].sku;
+				item.querySelector('[data-set-title]').textContent = selected[1].title;
+				item.querySelector('[data-set-price]').textContent = selected[1].price;
+				item.querySelector('[data-set-stock]').textContent = selected[1].stock;
+				const reference = item.querySelector('[data-set-reference]');
+				reference.value = selected[0];
+				reference.setAttribute('ischanged', '1');
+				const stock = item.querySelector('input[type="number"]');
+				stock.value = '1';
+				stock.setAttribute('ischanged', '1');
+				section.querySelector('[data-set-items]').append(item);
+				window.input_initialize(item);
+				search.value = '';
+			} catch {
+				alert(form.dataset.draftError);
+			} finally {
+				delete button.dataset.pending;
+				updateSet(section);
+			}
+		});
+		const languageSelect = form.querySelector('[data-article-language-select]');
+		const updateLanguage = container => {
+			container.querySelectorAll('[data-article-language]').forEach(field => {
+				field.hidden = field.dataset.articleLanguage !== languageSelect.value;
+			});
+		};
+		languageSelect.addEventListener('change', () => updateLanguage(form));
+		form.addEventListener('click', event => {
+			const selected = event.target.closest('[data-article-select]');
+			if (!selected) return;
+			form.querySelectorAll('[data-article-select]').forEach(button => {
+				if (button === selected) button.setAttribute('aria-current', 'true');
+				else button.removeAttribute('aria-current');
+			});
+			form.querySelectorAll('[data-article-panel]').forEach(panel => {
+				panel.hidden = panel.dataset.articlePanel !== selected.dataset.articleSelect;
+			});
+		});
 		const positionedPreviews = new WeakSet();
 		const syncImageOrder = widget => {
 			const value = widget.querySelector('[data-image-ids]');
@@ -292,6 +553,7 @@
 				item.querySelectorAll('script').forEach(script => script.remove());
 				item.querySelectorAll('select').forEach(select => select.defaultValue = select.value);
 				row.querySelector('[data-items]').append(item);
+				updateLanguage(item);
 				window.input_initialize(item);
 			} catch {
 				alert(form.dataset.draftError);

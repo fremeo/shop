@@ -15,5 +15,6 @@ $pattern = [];
 $C['fremeo/shop']['CData']->get_Pattern($pattern);
 $D['R']['AttributeFieldTypes'] = $pattern['PATTERN']['ATTRIBUTE']['D']['PROPERTY']['FieldType']['enum'];
 $D['R']['AttributeSections'] = $pattern['PATTERN']['ATTRIBUTE']['Section']['enum'];
+$D['R']['AttributeRoles'] = $pattern['PATTERN']['ATTRIBUTE']['Role']['enum'];
 $C['fremeo/shop']['CData']->get_object($D, $F);
 unset($F['ATTRIBUTE']);

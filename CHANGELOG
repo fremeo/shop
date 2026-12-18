@@ -1,4 +1,21 @@
 #0.0.3
+~ Attributliste zeigt Rolle und kopierbare IDs in neu angeordneter Tabelle.
+~ Attributverwaltung bietet Rollen Core und Spec; Artikelbearbeitung sortiert nach Rolle, Sortierung und deutschem Titel.
++ Set-Tab in der Artikelbearbeitung mit Einzelartikelsuche und variantenspezifischer Zuordnung.
+~ Versandberechnung verwendet die Attribut-IDs PackageDimensions und PackageWeight.
+~ Versandberechnung verwendet Paketmasse und Paketgewicht aus den neuen Artikelattributen mit separaten Masseinheiten.
+~ Variantennavigation mit Nummerierung, Hover-Effekt, durchgehendem Hintergrund und eigenem Scrollbereich.
+~ Artikelbearbeitung mit kompakter Varianten-Navigation, Artikel-Tab und Sprachauswahl ohne Neuladen.
+~ Merkzettel als Tabs anzeigen und neue Listen mit Standardnamen anlegen.
+- View-Button aus den Artikellisten-Karten entfernt.
+~ Aktivstatus und Standard-Rechnungsadresse im Adressformular statt in der Uebersicht pflegen.
+~ Adressliste mit umrahmten Eintraegen und eigener Ansicht zum Anlegen und Bearbeiten darstellen.
+~ Zahlungsdetails und Rechnungsadresse in der Bestelldetailansicht jeweils umrahmen.
+~ Einzelne Lieferungen in der Bestelldetailansicht gemeinsam umrahmen.
+~ Lieferadresse in den Bestelldetails unter der jeweiligen Lieferung anzeigen.
+~ Bestelldetails mit Zahlungsdaten und Adressen links sowie einzelnen Lieferungen rechts darstellen.
+! Nachkauf zeigt an, ob Artikel in den Warenkorb gelegt wurden.
++ Bestelluebersicht mit Artikelbildern und Nachkauf gueltiger Positionen in den bestehenden Warenkorb.
 - Veraltete Attribut-Set-Verwaltung samt Navigation, seitenspezifischen Sprachtexten und Tests entfernt; bestehende Daten bleiben erhalten.
 ~ isFilterable und isSpecial werden in der Attribut- und Produkttypverwaltung nicht gepflegt; Migrationstest auf ein unterstuetztes Feld angepasst.
 ~ Kategorien als Produkttypen fuehren; CATEGORY und Artikelreferenzen verlustfrei migrieren.

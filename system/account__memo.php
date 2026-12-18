@@ -145,6 +145,10 @@ if ($R['MemoPage']['Saved']) {
 	unset($F['ACCOUNT']);
 }
 
+$lists = $D['ACCOUNT']['D'][$accountId]['MEMO']['D'] ?? [];
+$R['MemoPage']['SelectedId'] = is_string($memoId) && isset($lists[$memoId])
+	? $memoId : (string)(array_key_first($lists) ?? '');
+
 $memoArticleIds = [];
 foreach ($D['ACCOUNT']['D'][$accountId]['MEMO']['D'] ?? [] as $list) {
 	foreach ($list['ARTICLE']['D'] ?? [] as $id => $article) $memoArticleIds[$id] = $id;

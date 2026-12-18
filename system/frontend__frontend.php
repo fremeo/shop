@@ -17,6 +17,28 @@ $newOrderId = static function () use ($C): string {
 	return $orderId;
 };
 
+$applyBasketArticle = static function (string $action, string $id, $quantity, array $article, array $parent, bool $hasVariants) use ($newOrderId, &$D): bool {
+	$orderId = $_SESSION['OrderId'] ?? '';
+	$existing = $_SESSION['BASKET']['ORDER']['D'][$orderId]['ARTICLE']['D'][$id]['Stock'] ?? null;
+	$total = (float)$quantity;
+	if ($action === 'addArticleToBasket' && $existing !== null) {
+		if (!is_numeric($existing) || !is_finite((float)$existing)) return false;
+		$total += (float)$existing;
+	}
+	$orderRules = require __DIR__ . '/article_order_rules.php';
+	$rules = $orderRules($article, $parent, $hasVariants, $total);
+	if (!$article || (!$parent && !empty($article['ParentId'])) || !$rules['available']
+		|| $total < $rules['min'] || ($rules['max'] !== null && $total > $rules['max'])
+		|| abs($total / $rules['step'] - round($total / $rules['step'])) > 1e-8) return false;
+	if ($orderId === '') {
+		$orderId = $newOrderId();
+		$_SESSION['OrderId'] = $orderId;
+	}
+	$_SESSION['BASKET']['ORDER']['D'][$orderId]['ARTICLE']['D'][$id]['Stock'] = $total;
+	$D['SESSION'] = $_SESSION;
+	return true;
+};
+
 if (($R['Page'] ?? '') === 'frontend__checkout_step2' && ($D['CheckoutAction'] ?? '') === 'addToBasket'
 	&& !isset($R['ACTION'])) {
 	$R['ACTION'] = $D['CheckoutAction'];
@@ -86,30 +108,12 @@ switch($R['ACTION']??null) {
 			$C['fremeo/shop']['CData']->get_object($parentData, $parentFilter);
 			$basketParent = $parentData['ARTICLE']['D'][$basketArticle['ParentId']] ?? [];
 		}
-		$total = (float)$quantity;
-		if ($R['ACTION'] === 'addArticleToBasket' && $existing !== null) {
-			if (!is_numeric($existing) || !is_finite((float)$existing)) {
-				$R['BasketError'] = true;
-				http_response_code(422);
-				break;
-			}
-			$total += (float)$existing;
-		}
-		$orderRules = require __DIR__ . '/article_order_rules.php';
-		$rules = $orderRules($basketArticle, $basketParent, !empty($basketData['ARTICLE']['ParentId']['D'][$id]['ARTICLE']['D']), $total);
-		if (!$basketArticle || (!$basketParent && !empty($basketArticle['ParentId'])) || !$rules['available']
-			|| $total < $rules['min'] || ($rules['max'] !== null && $total > $rules['max'])
-			|| abs($total / $rules['step'] - round($total / $rules['step'])) > 1e-8) {
+		if (!$applyBasketArticle($R['ACTION'], $id, $quantity, $basketArticle, $basketParent,
+			!empty($basketData['ARTICLE']['ParentId']['D'][$id]['ARTICLE']['D']))) {
 			$R['BasketError'] = true;
 			http_response_code(422);
 			break;
 		}
-		if ($orderId === '') {
-			$orderId = $newOrderId();
-			$_SESSION['OrderId'] = $orderId;
-		}
-		$_SESSION['BASKET']['ORDER']['D'][$orderId]['ARTICLE']['D'][$id]['Stock'] = $total;
-		$D['SESSION'] = $_SESSION;
 		$R['BasketAdded'] = $R['ACTION'] === 'addArticleToBasket';
 		break;
 	case 'goCheckout':

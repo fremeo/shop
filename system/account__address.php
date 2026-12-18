@@ -32,6 +32,7 @@ if (empty($D['ACCOUNT']['D'][$addressAccountId]['Active'])
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($R['ACTION'] ?? null) === 'save') {
 	$addressAccount = $D['ACCOUNT']['D'][$addressAccountId];
 	$addressInput = $addressPosted['D'][$addressAccountId] ?? [];
+	$addressNewId = '';
 	if ($addressPosted !== [] && (!is_array($addressPosted) || array_diff(array_keys($addressPosted), ['D'])
 		|| !is_array($addressPosted['D'] ?? null) || array_diff(array_keys($addressPosted['D']), [$addressAccountId])
 		|| !is_array($addressInput) || array_diff(array_keys($addressInput), ['ADDRESS', 'InvoiceAddressId'])
@@ -56,14 +57,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($R['ACTION'] ?? null) === 
 						$addressId = (string)crc32((string)(int)(microtime(true) * 1000));
 					} while (isset($addressAccount['ADDRESS']['D'][$addressId]));
 					$addressRow['Active'] = '1';
+					$addressNewId = $addressId;
 				}
 				$addressUpdate['ACCOUNT']['D'][$addressAccountId]['ADDRESS']['D'][$addressId] = $addressRow;
 			}
 		}
 		if (array_key_exists('InvoiceAddressId', $addressInput)) {
 			$addressInvoice = $addressInput['InvoiceAddressId'];
-			if (!is_string($addressInvoice) || empty($addressAccount['ADDRESS']['D'][$addressInvoice]['Active'])
-				|| isset($addressUpdate['ACCOUNT']['D'][$addressAccountId]['ADDRESS']['D'][$addressInvoice])) {
+			if ($addressInvoice === '__NEW__') $addressInvoice = $addressNewId;
+			$addressInvoiceUpdate = is_string($addressInvoice) ? ($addressUpdate['ACCOUNT']['D'][$addressAccountId]['ADDRESS']['D'][$addressInvoice] ?? []) : [];
+			if (!is_string($addressInvoice) || $addressInvoice === '' || $addressInvoiceUpdate === '__DELETE__'
+				|| empty($addressInvoiceUpdate['Active'] ?? $addressAccount['ADDRESS']['D'][$addressInvoice]['Active'] ?? null)) {
 				$R['AddressPage']['Error'] = 'address_error_invoice';
 			} else {
 				$addressUpdate['ACCOUNT']['D'][$addressAccountId]['InvoiceAddressId'] = $addressInvoice;

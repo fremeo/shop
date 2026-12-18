@@ -92,6 +92,13 @@ class AdminAttributeListTest extends TestCase {
 			$this->assertSame('SHIPPING', $result['attributes']['size']['Section']);
 			$result = $this->save($file, ['id' => 'size', 'data' => ['Section' => '']]);
 			$this->assertArrayNotHasKey('Section', $result['attributes']['size']);
+			foreach (['Core', 'Spec'] as $role) {
+				$result = $this->save($file, ['id' => 'size', 'data' => ['Role' => $role]]);
+				$this->assertSame($role, $result['attributes']['size']['Role']);
+				$this->assertSame('Größe', $result['attributes']['size']['LANGUAGE']['D']['DE']['Title']);
+			}
+			$result = $this->save($file, ['id' => 'size', 'data' => ['Role' => '']]);
+			$this->assertArrayNotHasKey('Role', $result['attributes']['size']);
 		} finally {
 			gc_collect_cycles();
 			(new Filesystem())->remove($tmp);
@@ -237,6 +244,7 @@ class AdminAttributeListTest extends TestCase {
 			include __DIR__ . '/../system/admin__attribute.list.php';
 			$this->assertSame('registered-type', $D['R']['AttributeFieldTypes'][0]);
 			$this->assertSame(['ARTICLE', 'SHIPPING', 'PAYMENT', 'SUPPLIER'], $D['R']['AttributeSections']);
+			$this->assertSame(['Core', 'Spec'], $D['R']['AttributeRoles']);
 			$this->assertSame('Länge', $D['ATTRIBUTE']['D']['length']['LANGUAGE']['D']['DE']['Title']);
 			$this->assertArrayHasKey('injected', $D['ATTRIBUTE']['D']);
 			$this->assertSame(['keep' => 1], $D['OTHER']);
@@ -263,7 +271,7 @@ class AdminAttributeListTest extends TestCase {
 		$C->set('CData', $db, 'fremeo/core');
 		$pattern = (require __DIR__ . '/../system/default/default.pattern.php')['ATTRIBUTE'];
 		$this->assertSame(['text', 'number', 'select', 'checkbox', 'radio', 'multiselect', 'json', 'textarea', 'wysiwyg', 'datetime', 'image', 'fileinput'], $pattern['D']['PROPERTY']['FieldType']['enum']);
-		$D = ['C' => $C, 'R' => ['AttributeFieldTypes' => $pattern['D']['PROPERTY']['FieldType']['enum'], 'AttributeSections' => $pattern['Section']['enum']],
+		$D = ['C' => $C, 'R' => ['AttributeFieldTypes' => $pattern['D']['PROPERTY']['FieldType']['enum'], 'AttributeSections' => $pattern['Section']['enum'], 'AttributeRoles' => $pattern['Role']['enum']],
 			'ATTRIBUTE' => ['D' => ['size' => ['LANGUAGE' => ['D' => ['DE' => ['Title' => '</script><b>']]]]]],
 			'MODULE' => ['D' => ['fremeo/core' => ['Active' => 1, 'INFO' => [
 				'Type' => 'core', 'ModulDir' => realpath(__DIR__ . '/../../core'), 'DataDir' => $tmp,
@@ -290,7 +298,16 @@ class AdminAttributeListTest extends TestCase {
 			$html = $smarty->fetch('extends:' . dirname(__DIR__) . '/system/template/admin__attribute.list.tpl|' . __DIR__ . '/../../core/system/template/include/input.tpl');
 			$this->assertStringContainsString('id="attributeWindow"', $html);
 			$this->assertStringContainsString('id="attributeTabs"', $html);
+			$this->assertMatchesRegularExpression('/<th>Aktiv<\/th>\s*<th>ID<\/th>\s*<th>Titel<\/th>\s*<th>Rolle<\/th>/', $html);
+			$this->assertStringContainsString("copy.title = id", $html);
+			$this->assertStringContainsString("copy.setAttribute('aria-label', config.copyId + ': ' + id)", $html);
+			$this->assertStringContainsString('navigator.clipboard.writeText(id)', $html);
+			$this->assertStringContainsString("row.insertCell().textContent = data.Role || ''", $html);
 			$this->assertStringContainsString('id="attributeInputSection"', $html);
+			$this->assertStringContainsString('id="attributeInputRole"', $html);
+			$this->assertStringContainsString('value="Core"', $html);
+			$this->assertStringContainsString('value="Spec"', $html);
+			$this->assertStringContainsString("field(parent, sectionConfig.role, path + '[Role]', data.Role, 'role')", $html);
 			$this->assertStringContainsString('value="ARTICLE"', $html);
 			$this->assertStringContainsString("field(parent, sectionConfig.section, path + '[Section]', data.Section, 'section')", $html);
 			$this->assertStringContainsString("(data.Section || '') !== selectedSection", $html);

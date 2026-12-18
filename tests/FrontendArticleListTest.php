@@ -120,12 +120,11 @@ class FrontendArticleListTest extends TestCase {
 			$this->assertCount(1, $xpath->query('//img[@src="file/main-image_300x300.jpg"]'));
 			$this->assertCount(1, $xpath->query('//img[@src="file/variant-image_100x100.jpg"]'));
 			$this->assertCount(1, $xpath->query('//a[@href="/article?x=1&y=2"]/picture/img[@src="file/main-image_300x300.jpg"]'));
-			$this->assertSame('/article?x=1&y=2', $xpath->query('.//a[contains(concat(" ", normalize-space(@class), " "), " btn-primary ")]', $footer)->item(0)->getAttribute('href'));
 			$this->assertCount(1, $xpath->query('//a[@href="/variant"]/picture/img[@src="file/variant-image_100x100.jpg"]'));
 			$this->assertStringContainsString('bg-body', $footer->getAttribute('class'));
 			$this->assertStringNotContainsString('bg-white', $footer->getAttribute('class'));
 			$this->assertCount(1, $xpath->query('.//span[contains(concat(" ", normalize-space(@class), " "), " text-body ") and contains(., "12")]', $footer));
-			$this->assertCount(1, $xpath->query('.//a[contains(concat(" ", normalize-space(@class), " "), " btn-primary ")]', $footer));
+			$this->assertCount(0, $xpath->query('.//a[contains(concat(" ", normalize-space(@class), " "), " btn-primary ")]', $footer));
 			$this->assertCount(0, $xpath->query('.//form[@method="post"]', $footer));
 			$this->assertStringNotContainsString('addMemo', $html);
 			$this->assertCount(1, $xpath->query('//form[@role="search"]//input[@name="R[ArticleSearch]"]'));

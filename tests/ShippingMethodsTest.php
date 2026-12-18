@@ -6,12 +6,12 @@ use PHPUnit\Framework\TestCase;
 class ShippingMethodsTest extends TestCase {
 	private function article(array $dimensions = [], array $weight = []): array {
 		return ['Active' => 1, 'ATTRIBUTE' => ['D' => [
-			'Dimensions' => ['ITEM' => ['D' => [0 => ['PROPERTY' => ['D' => array_replace([
-				'Type' => ['Value' => 'Package'], 'Lenght' => ['Value' => 60], 'Width' => ['Value' => 40],
-				'Height' => ['Value' => 30], 'Unit' => ['Value' => 'mm'],
+			'PackageDimensions' => ['ITEM' => ['D' => [0 => ['PROPERTY' => ['D' => array_replace([
+				'Length' => ['Value' => 60], 'LengthUnit' => ['Value' => 'mm'], 'Width' => ['Value' => 40],
+				'WidthUnit' => ['Value' => 'mm'], 'Height' => ['Value' => 30], 'HeightUnit' => ['Value' => 'mm'],
 			], $dimensions)]]]]],
-			'Weights' => ['ITEM' => ['D' => [0 => ['PROPERTY' => ['D' => array_replace([
-				'Type' => ['Value' => 'Package'], 'Weight' => ['Value' => 100], 'Unit' => ['Value' => 'g'],
+			'PackageWeight' => ['ITEM' => ['D' => [0 => ['PROPERTY' => ['D' => array_replace([
+				'Value' => ['Value' => 100], 'Unit' => ['Value' => 'g'],
 			], $weight)]]]]],
 		]]];
 	}
@@ -44,7 +44,7 @@ class ShippingMethodsTest extends TestCase {
 	}
 
 	public function testQuantitiesNeedToFitTogetherInOneBox(): void {
-		$articles = ['item' => $this->article(['Lenght' => ['Value' => 60], 'Width' => ['Value' => 60], 'Height' => ['Value' => 60]])];
+		$articles = ['item' => $this->article(['Length' => ['Value' => 60], 'Width' => ['Value' => 60], 'Height' => ['Value' => 60]])];
 		$this->assertCount(1, $this->check($articles)['Methods']);
 		// Two cubes cannot fit together even though their summed volume is below the box volume.
 		$this->assertSame([], $this->check($articles, 2)['Methods']);
@@ -52,23 +52,28 @@ class ShippingMethodsTest extends TestCase {
 	}
 
 	public function testUnitsAndConservativeRounding(): void {
-		$articles = ['item' => $this->article(['Lenght' => ['Value' => 6], 'Width' => ['Value' => 4], 'Height' => ['Value' => 3], 'Unit' => ['Value' => 'cm']],
-			['Weight' => ['Value' => 0.1], 'Unit' => ['Value' => 'kg']])];
+		$articles = ['item' => $this->article(['Length' => ['Value' => 6], 'LengthUnit' => ['Value' => 'cm'], 'Width' => ['Value' => 0.4], 'WidthUnit' => ['Value' => 'dm'], 'Height' => ['Value' => 30]],
+			['Value' => ['Value' => 0.1], 'Unit' => ['Value' => 'kg']])];
 		$this->assertCount(1, $this->check($articles, 5)['Methods']);
-		$articles['item'] = $this->article(['Lenght' => ['Value' => 100.01]]);
+		$limits = ['MaxLength' => ['Value' => 60], 'MaxWidth' => ['Value' => 40], 'MaxHeight' => ['Value' => 30]];
+		$this->assertCount(1, $this->check($articles, 1, $limits)['Methods']);
+		$articles['item']['ATTRIBUTE']['D']['PackageDimensions']['ITEM']['D'][0]['PROPERTY']['D']['Width']['Value'] = 0.41;
+		$this->assertSame([], $this->check($articles, 1, $limits)['Methods']);
+		$articles['item'] = $this->article(['Length' => ['Value' => 100.01]]);
 		$this->assertSame([], $this->check($articles)['Methods']);
-		$articles['item'] = $this->article([], ['Weight' => ['Value' => 500.01]]);
+		$articles['item'] = $this->article([], ['Value' => ['Value' => 500.01]]);
 		$this->assertSame([], $this->check($articles)['Methods']);
 	}
 
 	public function testMissingInvalidAndProductOnlyMeasurementsAreUnavailable(): void {
 		foreach ([
-			$this->article(['Type' => ['Value' => 'Product']]),
-			$this->article([], ['Type' => ['Value' => 'Product']]),
-			$this->article(['Unit' => ['Value' => '1']]),
+			['Active' => 1, 'ATTRIBUTE' => ['D' => ['ItemDimensions' => $this->article()['ATTRIBUTE']['D']['PackageDimensions'], 'ItemWeight' => $this->article()['ATTRIBUTE']['D']['PackageWeight']]]],
+			$this->article(['LengthUnit' => ['Value' => '1']]),
+			$this->article(['WidthUnit' => ['Value' => '']]),
+			$this->article(['HeightUnit' => ['Value' => 'm']]),
 			$this->article([], ['Unit' => ['Value' => '0']]),
 			$this->article(['Width' => ['Value' => '']]),
-			$this->article([], ['Weight' => ['Value' => -1]]),
+			$this->article([], ['Value' => ['Value' => -1]]),
 		] as $article) {
 			$result = $this->check(['item' => $article]);
 			$this->assertSame('checkout_shipping_unavailable', $result['Error']);
@@ -79,7 +84,7 @@ class ShippingMethodsTest extends TestCase {
 	public function testVariantInheritanceAndAllOptionsCheckedSeparately(): void {
 		$articles = ['parent' => $this->article(), 'item' => ['Active' => 1, 'ParentId' => 'parent']];
 		$this->assertCount(1, $this->check($articles)['Methods']);
-		$articles['item']['ATTRIBUTE']['D']['Weights']['ITEM']['D'][0]['PROPERTY']['D']['Weight']['Value'] = 501;
+		$articles['item']['ATTRIBUTE']['D']['PackageWeight']['ITEM']['D'][0]['PROPERTY']['D']['Value']['Value'] = 501;
 		$this->assertSame([], $this->check($articles)['Methods']);
 		$methods = require __DIR__ . '/../system/shipping_methods.php';
 		$shipping = $this->shipping();

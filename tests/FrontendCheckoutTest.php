@@ -46,11 +46,11 @@ class FrontendCheckoutTest extends TestCase {
 		];
 		$data['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Title']['ITEM']['D'][0]['PROPERTY']['D']['Title']['LANGUAGE']['D']['DE']['Value'] = 'Test & Artikel';
 		$data['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Identifiers']['ITEM']['D'][0]['PROPERTY']['D'] = ['Type' => ['Value' => 'Sku'], 'Value' => ['Value' => 'SKU-1']];
-		$data['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Dimensions']['ITEM']['D'][0]['PROPERTY']['D'] = [
-			'Type' => ['Value' => 'Package'], 'Lenght' => ['Value' => 10], 'Width' => ['Value' => 10], 'Height' => ['Value' => 10], 'Unit' => ['Value' => 'mm'],
+		$data['ARTICLE']['D']['item']['ATTRIBUTE']['D']['PackageDimensions']['ITEM']['D'][0]['PROPERTY']['D'] = [
+			'Length' => ['Value' => 10], 'LengthUnit' => ['Value' => 'mm'], 'Width' => ['Value' => 10], 'WidthUnit' => ['Value' => 'mm'], 'Height' => ['Value' => 10], 'HeightUnit' => ['Value' => 'mm'],
 		];
-		$data['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Weights']['ITEM']['D'][0]['PROPERTY']['D'] = [
-			'Type' => ['Value' => 'Package'], 'Weight' => ['Value' => 10], 'Unit' => ['Value' => 'g'],
+		$data['ARTICLE']['D']['item']['ATTRIBUTE']['D']['PackageWeight']['ITEM']['D'][0]['PROPERTY']['D'] = [
+			'Value' => ['Value' => 10], 'Unit' => ['Value' => 'g'],
 		];
 		$data['SHIPPING']['D']['ship'] = ['Active' => 1, 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Paketdienst']]]];
 		foreach (['small' => 6.99, 'large' => 9.99] as $id => $price) {
@@ -135,6 +135,139 @@ class FrontendCheckoutTest extends TestCase {
 		$template = __DIR__ . '/../system/template/' . $page . '.tpl';
 		if (in_array($page, ['frontend__basket', 'frontend__checkout_step1', 'account__address'], true)) $template = 'extends:' . $template . '|' . __DIR__ . '/../../core/system/template/include/input.tpl';
 		return $smarty->fetch($template);
+	}
+
+	public function testOrderOverviewImagesAndReorderUseBasketRules(): void {
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Image']['ITEM']['D'][0]['PROPERTY']['D']['FileId']['Value'] = '["order-image"]';
+		$seed['ARTICLE']['D']['unavailable'] = ['Active' => 1, 'ParentId' => ''];
+		$seed['ACCOUNT']['D']['company']['ORDER']['D']['previous'] = [
+			'Active' => 1, 'Number' => 'Previous', 'DateTime' => '1700000000', 'ARTICLE' => ['D' => [
+				'item' => ['Title' => 'Test & Artikel', 'Stock' => 3, 'Price' => 10],
+				'unavailable' => ['Title' => 'Nicht verfuegbar', 'Stock' => 1, 'Price' => 2],
+				'shipping' => ['Title' => 'Versand', 'Stock' => 1, 'Price' => 5],
+			]],
+		];
+		$seed['ACCOUNT']['D']['other']['ORDER']['D']['foreign']['ARTICLE']['D']['item'] = ['Stock' => 1, 'Price' => 10];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$data = $this->page('account__order');
+		$html = $this->render('account__order', $data);
+		$this->assertStringContainsString('order-image_100x100', $html);
+		$this->assertStringContainsString('alt="Test &amp; Artikel"', $html);
+		$details = $this->page('account__order.details', ['OrderId' => 'previous']);
+		$this->assertSame('order-image', $details['R']['OrderImages']['item']);
+		$this->assertStringContainsString('Erneut kaufen', $html);
+		$this->assertStringNotContainsString('value="foreign"', $html);
+		$this->assertStringNotContainsString('Unbezahlt', $html);
+		$this->page('account__order', ['ACTION' => 'reorder', 'OrderId' => 'previous']);
+		$this->assertSame(2, $_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D']['item']['Stock']);
+		$this->page('account__order', ['ACTION' => 'reorder', 'OrderId' => 'foreign'], [], 'POST');
+		$this->assertSame(2, $_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D']['item']['Stock']);
+		$dom = new \DOMDocument();
+		@$dom->loadHTML($html);
+		$xpath = new \DOMXPath($dom);
+		$form = $xpath->query('//form[input[@name="R[OrderId]" and @value="previous"]]')->item(0);
+		$this->assertNotNull($form);
+		$fields = [];
+		foreach ($xpath->query('.//input|.//button', $form) as $field) {
+			$fields[] = rawurlencode($field->getAttribute('name')) . '=' . rawurlencode($field->getAttribute('value'));
+		}
+		parse_str(implode('&', $fields), $post);
+		$request = array_replace_recursive(['R' => ['Page' => 'account__order', 'ModuleId' => 'fremeo/shop']], $post);
+		$this->assertSame('fremeo/shop', $request['R']['ModuleId']);
+		$data = $this->page($request['R']['Page'], $request['R'], [], 'POST');
+		$this->assertStringContainsString('Verfügbare Artikel wurden in den Warenkorb gelegt.', $this->render('account__order', $data));
+		$this->assertSame(5.0, $_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D']['item']['Stock']);
+		$this->assertArrayNotHasKey('unavailable', $_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D']);
+		$this->assertArrayNotHasKey('shipping', $_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D']);
+		$this->page('account__order', ['ACTION' => 'reorder', 'OrderId' => 'previous'], [], 'POST');
+		$this->assertSame(8.0, $_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D']['item']['Stock']);
+		$data = $this->page('account__order', ['ACTION' => 'reorder', 'OrderId' => 'previous'], [], 'POST');
+		$this->assertSame(8.0, $_SESSION['BASKET']['ORDER']['D']['order']['ARTICLE']['D']['item']['Stock']);
+		$this->assertStringContainsString('Es konnten keine Artikel in den Warenkorb gelegt werden.', $this->render('account__order', $data));
+	}
+
+	public function testReorderCreatesBasketForVariantAndUsesParentImage(): void {
+		$seed['ARTICLE']['D']['item']['ProductTypeId'] = 'type';
+		$seed['PRODUCT_TYPE']['D']['type']['ATTRIBUTE']['D']['Image']['PROPERTY']['D']['FileId']['EnumState'] = 'append';
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Image']['ITEM']['D'][0]['PROPERTY']['D']['FileId']['Value'] = '["parent-image"]';
+		$seed['ARTICLE']['D']['variant'] = ['Active' => 1, 'ParentId' => 'item'];
+		$seed['ACCOUNT']['D']['company']['ORDER']['D']['previous'] = [
+			'Active' => 1, 'ARTICLE' => ['D' => [
+				'variant' => ['Title' => 'Variante', 'Stock' => 2, 'Price' => 10],
+				'item' => ['Title' => 'Hauptartikel', 'Stock' => 1, 'Price' => 10],
+			]],
+		];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		unset($_SESSION['OrderId'], $_SESSION['BASKET']);
+		$data = $this->page('account__order');
+		$this->assertSame('parent-image', $data['R']['OrderImages']['variant']);
+		$this->page('account__order', ['ACTION' => 'reorder', 'OrderId' => 'previous'], [], 'POST');
+		$orderId = $_SESSION['OrderId'];
+		$this->assertSame(2.0, $_SESSION['BASKET']['ORDER']['D'][$orderId]['ARTICLE']['D']['variant']['Stock']);
+		$this->assertArrayNotHasKey('item', $_SESSION['BASKET']['ORDER']['D'][$orderId]['ARTICLE']['D']);
+	}
+
+	public function testOrderDetailsShowSeparateDeliveriesAndHistoricalPayment(): void {
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Image']['ITEM']['D'][0]['PROPERTY']['D']['FileId']['Value'] = '["package-image"]';
+		$seed['ACCOUNT']['D']['company']['ORDER']['D']['previous'] = [
+			'Active' => 1, 'Number' => 'ORDER-TEST', 'PaymentId' => 'pay', 'Street' => 'Rechnungsweg',
+			'ARTICLE' => ['D' => [
+				'item' => ['Title' => 'Historischer Artikel', 'Number' => 'SKU-1', 'Stock' => 3, 'Price' => 7],
+				'shipping' => ['Title' => 'Versandkosten', 'Stock' => 1, 'Price' => 5],
+			]],
+			'DELIVERY' => ['D' => [
+				'first' => ['Street' => 'Lieferweg eins', 'ShippingId' => 'ship', 'TrackingNumber' => 'TRACK-1',
+					'ARTICLE' => ['D' => ['item' => ['Stock' => 1]]]],
+				'second' => ['Street' => 'Lieferweg zwei', 'ShippingId' => 'ship', 'TrackingNumber' => 'TRACK-2',
+					'ARTICLE' => ['D' => ['item' => ['Stock' => 2]]]],
+			]],
+		];
+		$this->C['fremeo/shop']['CData']->set_object($seed);
+		$data = $this->page('account__order.details', ['OrderId' => 'previous']);
+		$html = $this->render('account__order.details', $data);
+		$this->assertLessThan(strpos($html, 'Rechnungsadresse'), strpos($html, 'Zahlungsdetails'));
+		$this->assertLessThan(strpos($html, 'Lieferadresse'), strpos($html, 'Rechnungsadresse'));
+		$this->assertStringContainsString('26,00 €', $html);
+		$this->assertStringContainsString('Vorkasse', $html);
+		$this->assertStringContainsString('Rechnungsweg', $html);
+		$this->assertStringContainsString('Lieferweg eins', $html);
+		$this->assertStringContainsString('Lieferweg zwei', $html);
+		$this->assertStringNotContainsString('Fortschritt', $html);
+		$dom = new \DOMDocument();
+		@$dom->loadHTML('<?xml encoding="UTF-8">' . $html);
+		$xpath = new \DOMXPath($dom);
+		foreach (['Zahlungsdetails', 'Rechnungsadresse'] as $heading) {
+			$section = $xpath->query('//section[h2[normalize-space(.)="' . $heading . '"]]')->item(0);
+			$this->assertNotNull($section);
+			$this->assertStringContainsString('border rounded', $section->getAttribute('class'));
+		}
+		$billing = $xpath->query('//section[h2[normalize-space(.)="Rechnungsadresse"]]/div')->item(0);
+		$this->assertNotNull($billing);
+		$this->assertStringNotContainsString('border', $billing->getAttribute('class'));
+		$deliveries = $xpath->query('//section[contains(concat(" ", normalize-space(@class), " "), " order-delivery ")]');
+		$this->assertCount(2, $deliveries);
+		foreach ($deliveries as $delivery) {
+			$this->assertStringContainsString('border rounded', $delivery->getAttribute('class'));
+			$address = $xpath->query('.//h3[normalize-space(.)="Lieferadresse"]/following-sibling::div[1]', $delivery)->item(0);
+			$this->assertNotNull($address);
+			$this->assertStringNotContainsString('border', $address->getAttribute('class'));
+		}
+		$first = $dom->saveHTML($deliveries->item(0));
+		$second = $dom->saveHTML($deliveries->item(1));
+		$this->assertStringContainsString('TRACK-1', $first);
+		$this->assertStringNotContainsString('TRACK-2', $first);
+		$this->assertStringContainsString('TRACK-2', $second);
+		$this->assertStringContainsString('Lieferweg eins', $first);
+		$this->assertStringNotContainsString('Lieferweg zwei', $first);
+		$this->assertStringContainsString('Lieferweg zwei', $second);
+		$this->assertStringNotContainsString('Lieferweg eins', $second);
+		$this->assertLessThan(strpos($first, 'Lieferadresse'), strpos($first, 'TRACK-1'));
+		$this->assertSame(0, $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " col-lg-5 ")]//*[contains(text(), "Lieferadresse")]')->length);
+		$this->assertStringContainsString('Historischer Artikel', $first);
+		$this->assertStringContainsString('package-image_100x100', $first);
+		$this->assertMatchesRegularExpression('/1<\/span>/', $first);
+		$this->assertMatchesRegularExpression('/2<\/span>/', $second);
+		$this->assertStringNotContainsString('Versandkosten', $first . $second);
 	}
 
 	public function testTierPriceAndUnitAreSavedWithOrder(): void {
@@ -255,6 +388,7 @@ class FrontendCheckoutTest extends TestCase {
 		$this->assertStringContainsString('Vorkasse', $html);
 		$this->assertStringContainsString('Teststrasse', $html);
 		$this->assertStringContainsString('26,99', $html);
+		$this->assertStringContainsString('Dieser Lieferung sind keine Artikel zugeordnet.', $html);
 		$data = $this->page('account__order.details', ['OrderId' => 'foreign']);
 		$this->assertSame('missing', $data['R']['OrderError']);
 		$data = $this->page('frontend__checkout_thankyou');
@@ -368,7 +502,7 @@ class FrontendCheckoutTest extends TestCase {
 
 	public function testPackageChangesPreventCompletion(): void {
 		$this->review();
-		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Dimensions']['ITEM']['D'][0]['PROPERTY']['D']['Lenght']['Value'] = 1000;
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['PackageDimensions']['ITEM']['D'][0]['PROPERTY']['D']['Length']['Value'] = 1000;
 		$this->C['fremeo/shop']['CData']->set_object($seed);
 		$result = $this->finish();
 		$this->assertNotSame('', $result['R']['Checkout']['Error']);
@@ -388,7 +522,7 @@ class FrontendCheckoutTest extends TestCase {
 		$this->assertStringContainsString('Passende Versandarten (ein Paket)', $html);
 		$this->assertStringContainsString('Paketdienst', $html);
 		$this->assertStringContainsString('6,99', $html);
-		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['Weights']['ITEM']['D'][0]['PROPERTY']['D']['Unit']['Value'] = '1';
+		$seed['ARTICLE']['D']['item']['ATTRIBUTE']['D']['PackageWeight']['ITEM']['D'][0]['PROPERTY']['D']['Unit']['Value'] = '1';
 		$this->C['fremeo/shop']['CData']->set_object($seed);
 		$data = $this->page('frontend__basket');
 		$this->assertSame([], $data['R']['BasketShipping']['Methods']);
