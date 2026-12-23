@@ -1,3 +1,6 @@
+#0.0.4
+~ PHPUnit-Ergebnisdatei von Git ausschliessen.
+
 #0.0.3
 + Produkttypbaum unterstützt zusätzliche Hauptkategorien auf derselben Ebene wie `main`.
 + Produkttypen koennen beim Anlegen optional eine benutzerdefinierte ID erhalten; automatische CRC32-IDs bleiben Standard.
