@@ -1,4 +1,8 @@
 #0.0.3
++ Produkttypbaum unterstützt zusätzliche Hauptkategorien auf derselben Ebene wie `main`.
++ Produkttypen koennen beim Anlegen optional eine benutzerdefinierte ID erhalten; automatische CRC32-IDs bleiben Standard.
++ Navigationsfilter mit Property-Gruppen, manuellen Kombinationen und ODER/UND-Modus konfigurieren; `R[Filter]` filtert Artikel und Varianten und Varianten werden lokal als Kartenvorschau vorausgewaehlt.
++ Plan fuer konfigurierbare Navigationsfilter und deren Frontendanzeige dokumentiert.
 ~ Attributliste zeigt Rolle und kopierbare IDs in neu angeordneter Tabelle.
 ~ Attributverwaltung bietet Rollen Core und Spec; Artikelbearbeitung sortiert nach Rolle, Sortierung und deutschem Titel.
 + Set-Tab in der Artikelbearbeitung mit Einzelartikelsuche und variantenspezifischer Zuordnung.

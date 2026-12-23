@@ -102,6 +102,23 @@ gesetzt; der Link zeigt dann alle Artikel. Das Frontend fuegt aktive
 Hauptpunkte vor der bestehenden Hauptnavigation ein und stellt Unterpunkte
 in einem Dropdown mit eingerueckten tieferen Ebenen dar.
 
+Pro Navigationspunkt koennen aktive ARTICLE-Attribute unabhaengig von ihrer
+Rolle als Filter konfiguriert werden. Auswahlfaehige Properties werden in
+Gruppen angeordnet; bei mehreren Properties werden die gewuenschten
+Kombinationen manuell als geordnete JSON-Werte gespeichert. Jede Gruppe kann
+ODER oder UND verwenden. Einfache Auswahloptionen werden alphabetisch nach dem
+sichtbaren Label sortiert. Das Frontend zeigt fuer den besuchten Knoten die
+Standard-Auswahlwerte als Checkboxen, Radio-Buttons oder Dropdowns. Die
+Auswahl wird als kompaktes `R[Filter]` in der URL gespeichert. `~` trennt Werte einer Gruppe, `__` trennt Filtergruppen. Mehrere Werte
+innerhalb einer Gruppe folgen deren MatchMode, verschiedene Gruppen werden
+UND-verknuepft.
+
+Die Artikeltreffer werden auf Hauptartikel-ID abgebildet; passende Varianten
+werden in der Karte lokal ausgewaehlt und koennen das grosse Bild sowie den
+Detail-Link wechseln. Weitere passende Varianten erhalten einen Trefferrahmen.
+Dynamische Facetten, Trefferzahlen je Option, Filterindex und CCache folgen
+in einer spaeteren Stufe.
+
 ## Versandarten im Admin
 
 `admin__shipping.list` verwaltet alle Versandarten aus `SHIPPING`. Die Liste

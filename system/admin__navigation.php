@@ -138,15 +138,29 @@ if (($R['ACTION'] ?? null) === 'save') {
 	unset($D['NAVIGATION_NODE']);
 }
 
-unset($F['NAVIGATION_NODE'], $F['PRODUCT_TYPE']);
+unset($F['NAVIGATION_NODE'], $F['PRODUCT_TYPE'], $F['ATTRIBUTE']);
 $F['NAVIGATION_NODE']['LANGUAGE'] = [];
 $F['NAVIGATION_NODE']['PRODUCT_TYPE'] = [];
+$F['NAVIGATION_NODE']['FILTER']['PROPERTY']['OPTION'] = [];
 $F['PRODUCT_TYPE']['LANGUAGE'] = [];
+$F['ATTRIBUTE']['LANGUAGE'] = [];
+$F['ATTRIBUTE']['PROPERTY']['LANGUAGE'] = [];
 $C['fremeo/shop']['CData']->get_object($D, $F);
-unset($F['NAVIGATION_NODE'], $F['PRODUCT_TYPE']);
+unset($F['NAVIGATION_NODE'], $F['PRODUCT_TYPE'], $F['ATTRIBUTE']);
 
 if (isset($R['NavigationDraftId']) && is_string($R['NavigationDraftId'])
 	&& preg_match('/^[0-9]{1,10}$/D', $R['NavigationDraftId'])
 	&& !isset($D['NAVIGATION_NODE']['D'][$R['NavigationDraftId']])) {
 	$R['NavigationNewId'] = $R['NavigationDraftId'];
+}
+
+if (is_string($R['NavigationFilterNode'] ?? null) && is_string($R['NavigationFilterId'] ?? null)
+	&& (isset($D['NAVIGATION_NODE']['D'][$R['NavigationFilterNode']]) || ($R['NavigationNewId'] ?? null) === $R['NavigationFilterNode'])
+	&& preg_match('/^[A-Za-z0-9_-]+$/D', $R['NavigationFilterId'])
+	&& (!isset($R['NavigationFilterGroup']) || is_string($R['NavigationFilterGroup']) && preg_match('/^[A-Za-z0-9_-]+$/D', $R['NavigationFilterGroup']))
+	&& (!isset($R['NavigationFilterOption']) || isset($R['NavigationFilterGroup']) && is_string($R['NavigationFilterOption']) && preg_match('/^[0-9]{1,10}$/D', $R['NavigationFilterOption']))) {
+	$R['NavigationFilterDraft'] = [
+		'node' => $R['NavigationFilterNode'], 'filter' => $R['NavigationFilterId'],
+		'group' => $R['NavigationFilterGroup'] ?? '', 'option' => $R['NavigationFilterOption'] ?? '',
+	];
 }

@@ -27,7 +27,9 @@ Attributvererbung anhand der vorhandenen `ProductTypeId` aus.
 
 ## Kategorien und Navigation
 
-- `main` ist die Wurzel des gesamten Baums; die Migration legt sie mit
+- `main` ist eine geschuetzte Hauptkategorie. Weitere Wurzelkategorien auf
+  derselben Ebene sind zulaessig; neue Hauptkategorien koennen ohne ParentId
+  angelegt und Kategorien auf die Hauptebene verschoben werden. Die Migration legt `main` mit
   `Active = 1`, ID `main` und deutschem Titel `Main` an, falls nicht bereits
   vorhanden. Vorhandenes `main` nicht ueberschreiben. `main` darf nicht
   geloescht, verschoben oder deaktiviert, aber umbenannt werden.
@@ -161,7 +163,9 @@ Attributvererbung anhand der vorhandenen `ProductTypeId` aus.
    verwendete Filter aus `$F` entfernen und Redirect-Requests beenden.
    `input.tpl` fuer Eingaben und vollstaendig serverseitig registrierte
    dynamische Feldnamen verwenden; Security-Hashung nicht durch Anhaengen
-   lesbarer Pfade umgehen. Neue IDs als Timestamp-CRC32 mit Kollisionspruefung.
+    lesbarer Pfade umgehen. Neue IDs standardmaessig als Timestamp-CRC32 mit
+    Kollisionspruefung erzeugen; beim Anlegen darf optional eine freie ID aus
+    Buchstaben, Ziffern, Unterstrich und Bindestrich angegeben werden.
    Den Admin-Baum und Dialog minimalistisch und fein wie Windows 11 gestalten:
    kompakte Zeilen und Eingaben, gut lesbar, themefaehig, responsiv,
    keine unnoetige horizontale Scrollbar. Bestehende Berechtigungen,

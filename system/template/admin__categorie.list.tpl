@@ -84,6 +84,10 @@
 			<label for="categoryName" class="form-label">{i18n key="category_name_prompt"}</label>
 			<input id="categoryName" class="form-control form-control-sm">
 		</div>
+		<div id="categoryIdPanel" hidden>
+			<label for="categoryId" class="form-label">{i18n key="category_id_prompt"}</label>
+			<input id="categoryId" class="form-control form-control-sm" pattern="[A-Za-z0-9_-]+" title="{i18n key='category_id_format'}">
+		</div>
 		<div id="categoryMovePanel" hidden>
 			<label for="categoryTarget" class="form-label">{i18n key="category_move_prompt"}</label>
 			<select id="categoryTarget" class="form-select form-select-sm"></select>
@@ -134,11 +138,12 @@
 	<script type="application/json" id="categoryAttributes">{json_encode($D.ATTRIBUTE.D|default:[], 15) nofilter}</script>
 	<div id="categoryLabels" hidden
 		data-open="{i18n key="category_open"}" data-new="{i18n key="category_new"}"
+		data-new-root="{i18n key="category_new_root"}" data-root-level="{i18n key="category_root_level"}"
 		data-rename="{i18n key="category_rename"}" data-move="{i18n key="category_move"}"
 		data-delete="{i18n key="category_delete"}" data-active="{i18n key="category_active"}"
 		data-inactive="{i18n key="category_inactive"}" data-inactive-marker="{i18n key="category_inactive_marker"}"
 		data-leaf-error="{i18n key="category_leaf_error"}" data-move-error="{i18n key="category_move_error"}"
-		data-draft-error="{i18n key="category_draft_error"}" data-menu="{i18n key="category_menu"}"
+		data-draft-error="{i18n key="category_draft_error"}" data-id-exists="{i18n key="category_id_exists"}" data-menu="{i18n key="category_menu"}"
 		data-expand="{i18n key="category_expand"}" data-collapse="{i18n key="category_collapse"}"></div>
 	<div id="categoryAttributeLabels" hidden data-settings="{i18n key="category_settings"}"
 		data-inherited="{i18n key="category_attribute_inherited"}" data-own="{i18n key="category_attribute_own"}"
@@ -155,9 +160,11 @@
 		const labels = document.getElementById('categoryLabels').dataset;
 		const dialog = document.getElementById('categoryWindow');
 		const namePanel = document.getElementById('categoryNamePanel');
+		const idPanel = document.getElementById('categoryIdPanel');
 		const movePanel = document.getElementById('categoryMovePanel');
 		const deletePanel = document.getElementById('categoryDeletePanel');
 		const nameInput = document.getElementById('categoryName');
+		const idInput = document.getElementById('categoryId');
 		const targetInput = document.getElementById('categoryTarget');
 		const errorBox = document.getElementById('categoryError');
 		const settingsDialog = document.getElementById('categorySettingsWindow');
@@ -170,7 +177,7 @@
 		const baseline = structuredClone(categories);
 		let settingsId = '', settingsAttributes = {}, settingsReset = new Set();
 		const initial = new Set(Object.keys(categories));
-		let selected = null, expanded = new Set(['main']), timestamp = Date.now(), dialogAction = '', dialogId = '', dialogSequence = 0;
+		let selected = null, expanded = new Set(['main']), timestamp = Date.now(), dialogAction = '', dialogId = '', dialogParent = '', dialogSequence = 0;
 		const articleRows = document.querySelectorAll('#categoryArticleRows tr');
 		const navigation = document.getElementById('categoryNavigation');
 		const scrollFrame = navigation.closest('.inner-frame');
@@ -465,7 +472,9 @@
 			return id;
 		};
 		const validMove = (id, target) => {
-			if (id === 'main' || !categories[target]) return false;
+			if (id === 'main') return false;
+			if (target === '') return true;
+			if (!categories[target]) return false;
 			const visited = new Set();
 			for (let current = target; current; current = categories[current] ? parent(current) : '') {
 				if (current === id || visited.has(current)) return false;
@@ -485,7 +494,7 @@
 			});
 			if (expandId !== null) expanded.add(expandId);
 			const nodes = Object.keys(categories).map(id => ({
-				id, parentId: id === 'main' ? null : parent(id),
+				id, parentId: id === 'main' || !parent(id) ? null : parent(id),
 				label: title(id) + (String(categories[id].Active ?? '1') === '0' ? ' (' + labels.inactiveMarker + ')' : '')
 			}));
 			window.FremeoTree.mount(tree, nodes, {
@@ -495,6 +504,7 @@
 				menu: node => [
 					{id: 'open', label: labels.open},
 					{id: 'new', label: labels.new},
+					...(node.id === 'main' ? [{id: 'newRoot', label: labels.newRoot}] : []),
 					{id: 'rename', label: labels.rename},
 					{id: 'move', label: labels.move, disabled: node.id === 'main'},
 					{id: 'active', label: Number(categories[node.id].Active) ? labels.inactive : labels.active, disabled: node.id === 'main'},
@@ -528,6 +538,7 @@
 					settingsDialog.showModal();
 					break;
 				case 'new':
+				case 'newRoot':
 				case 'rename':
 				case 'move':
 				case 'delete':
@@ -539,13 +550,17 @@
 					}
 					dialogAction = event.detail.action;
 					dialogId = id;
+					dialogParent = dialogAction === 'newRoot' ? '' : id;
 					dialogSequence++;
-					namePanel.hidden = !['new', 'rename'].includes(dialogAction);
+					namePanel.hidden = !['new', 'newRoot', 'rename'].includes(dialogAction);
+					idPanel.hidden = !['new', 'newRoot'].includes(dialogAction);
 					movePanel.hidden = dialogAction !== 'move';
 					deletePanel.hidden = dialogAction !== 'delete';
 					nameInput.value = dialogAction === 'rename' ? title(id) : '';
+					idInput.value = '';
 					if (dialogAction === 'move') {
 						targetInput.replaceChildren();
+						targetInput.add(new Option(labels.rootLevel, ''));
 						Object.keys(categories).filter(target => validMove(id, target)).sort((a, b) => title(a).localeCompare(title(b), 'de')).forEach(target => {
 							targetInput.add(new Option(title(target) + ' (' + target + ')', target));
 						});
@@ -565,14 +580,25 @@
 			const id = dialogId;
 			const action = dialogAction;
 			const sequence = dialogSequence;
-			if ((action === 'new' || action === 'rename') && !nameInput.value.trim()) {
+					if (['new', 'newRoot', 'rename'].includes(action) && !nameInput.value.trim()) {
 				nameInput.focus();
 				return;
 			}
+					if (['new', 'newRoot'].includes(action) && idInput.value.trim() && !/^[A-Za-z0-9_-]+$/.test(idInput.value.trim())) {
+						idInput.reportValidity();
+						return;
+					}
 			switch (action) {
-				case 'new': {
+					case 'new':
+					case 'newRoot': {
 					const name = nameInput.value.trim();
-					const newId = nextId();
+							const requestedId = idInput.value.trim();
+							if (requestedId && categories[requestedId]) {
+								errorBox.textContent = labels.idExists;
+								errorBox.hidden = false;
+								return;
+							}
+							const newId = requestedId || nextId();
 					const url = new URL(location.href);
 					url.searchParams.set('R[CategoryDraftId]', newId);
 					try {
@@ -588,10 +614,10 @@
 						content.querySelectorAll('input').forEach(input => { input.disabled = true; });
 						categories[newId] = {};
 						record(newId, 'Active', '1');
-						record(newId, 'ParentId', id);
+						record(newId, 'ParentId', dialogParent);
 						record(newId, 'Title', name.trim());
 						dialog.close();
-						render(id);
+						render(dialogParent || null);
 					} catch (error) {
 						console.error(error);
 						errorBox.textContent = labels.draftError;

@@ -45,6 +45,7 @@ class AdminNavigationTest extends TestCase {
 		$D = [];
 		$F['NAVIGATION_NODE']['LANGUAGE'] = [];
 		$F['NAVIGATION_NODE']['PRODUCT_TYPE'] = [];
+		$F['NAVIGATION_NODE']['FILTER']['PROPERTY']['OPTION'] = [];
 		$F['LINK'] = [];
 		$this->db->get_object($D, $F);
 		return $D;
@@ -90,6 +91,46 @@ class AdminNavigationTest extends TestCase {
 		$filteredArticles = [];
 		$this->db->get_object($filteredArticles, $filter['R']['F']);
 		$this->assertEqualsCanonicalizing(['car', 'sedan'], array_keys($filteredArticles['ARTICLE']['D']));
+	}
+
+	public function testFilterOptionsAreStoredAndLoadedWithNavigation(): void {
+		$this->createTree();
+		$this->save(['2' => ['FILTER' => ['D' => ['filter' => [
+			'Active' => 1, 'AttributeId' => 'Voltage', 'DisplayType' => 'checkbox', 'Sort' => 1,
+			'PROPERTY' => ['D' => ['group' => ['PropertyIds' => 'Voltage|Unit', 'Sort' => 2,
+				'OPTION' => ['D' => ['first' => ['Values' => '["230","V"]', 'Sort' => 3]]],
+			]]],
+		]]]]]);
+		$data = $this->load();
+		$filter = $data['NAVIGATION_NODE']['D']['2']['FILTER']['D']['filter'];
+		$this->assertSame('Voltage', $filter['AttributeId']);
+		$this->assertSame('Voltage|Unit', $filter['PROPERTY']['D']['group']['PropertyIds']);
+		$this->assertSame('["230","V"]', $filter['PROPERTY']['D']['group']['OPTION']['D']['first']['Values']);
+		$this->assertSame('3', (string)$filter['PROPERTY']['D']['group']['OPTION']['D']['first']['Sort']);
+		$definition['ATTRIBUTE']['D']['Voltage'] = ['Active' => 1, 'Section' => 'ARTICLE', 'PROPERTY' => ['D' => [
+			'Voltage' => ['Active' => 1, 'FieldType' => 'select', 'Enum' => '["230"]'],
+		]]];
+		$this->db->set_object($definition);
+		$C = new \fremeo\core\Container();
+		$C->set('CData', $this->db, 'fremeo/shop');
+		$D = [];
+		$R = [];
+		$F = [];
+		include __DIR__ . '/../system/admin__navigation.php';
+		$this->assertSame('["230","V"]', $D['NAVIGATION_NODE']['D']['2']['FILTER']['D']['filter']['PROPERTY']['D']['group']['OPTION']['D']['first']['Values']);
+		$this->assertSame('select', $D['ATTRIBUTE']['D']['Voltage']['PROPERTY']['D']['Voltage']['FieldType']);
+		$this->assertSame([], $F);
+	}
+
+	public function testNavigationNodeCanBeSelectedByItsLinkId(): void {
+		$this->createTree();
+		$data = $this->load();
+		$linkId = $data['NAVIGATION_NODE']['D']['2']['LANGUAGE']['D']['DE']['LinkId'];
+		$filter['NAVIGATION_NODE']['W'][0]['LANGUAGE']['W'][0]['LinkId'] = $linkId;
+		$filter['NAVIGATION_NODE']['FILTER']['PROPERTY']['OPTION'] = [];
+		$result = [];
+		$this->db->get_object($result, $filter);
+		$this->assertSame(['2'], array_map('strval', array_keys($result['NAVIGATION_NODE']['D'] ?? [])));
 	}
 
 	public function testRenameMoveAndAssignmentRemovalUpdateLinks(): void {
@@ -154,6 +195,9 @@ class AdminNavigationTest extends TestCase {
 			'NAVIGATION_NODE' => ['D' => ['root' => [
 				'Active' => 1, 'Sort' => 10, 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Root']]],
 				'PRODUCT_TYPE' => ['D' => ['cars' => ['Active' => 1]]],
+				'FILTER' => ['D' => ['10' => ['Active' => 1, 'AttributeId' => 'Color', 'PROPERTY' => ['D' => [
+					'20' => ['PropertyIds' => 'Value|Unit', 'MatchMode' => 'AND', 'OPTION' => ['D' => ['30' => ['Values' => '["red","m"]']]]],
+				]]]]],
 			]]],
 			'PRODUCT_TYPE' => ['D' => ['cars' => ['LANGUAGE' => ['D' => ['DE' => ['Title' => 'Cars']]]]]],
 			'R' => [],
@@ -185,9 +229,25 @@ class AdminNavigationTest extends TestCase {
 		$this->assertStringContainsString('id="navigationTypeTree"', $html);
 		$this->assertStringContainsString('D[NAVIGATION_NODE][D][root][Sort]', implode('', $_SESSION['Security']['Map']));
 		$this->assertStringContainsString('D[NAVIGATION_NODE][D][root][PRODUCT_TYPE][D][cars][Active]', implode('', $_SESSION['Security']['Map']));
+		$this->assertStringContainsString('D[NAVIGATION_NODE][D][root][FILTER][D][10][AttributeId]', implode('', $_SESSION['Security']['Map']));
+		$this->assertStringContainsString('D[NAVIGATION_NODE][D][root][FILTER][D][10][PROPERTY][D][20][PropertyIds]', implode('', $_SESSION['Security']['Map']));
+		$this->assertStringContainsString('D[NAVIGATION_NODE][D][root][FILTER][D][10][PROPERTY][D][20][MatchMode]', implode('', $_SESSION['Security']['Map']));
+		$this->assertStringContainsString('D[NAVIGATION_NODE][D][root][FILTER][D][10][PROPERTY][D][20][OPTION][D][30][Values]', implode('', $_SESSION['Security']['Map']));
 		$this->assertStringContainsString('name="R[ACTION]" value="save"', $html);
 		$this->assertStringContainsString('data-drop-position', $html);
 		$this->assertStringContainsString("event.dataTransfer.effectAllowed = 'copy'", $html);
+		foreach ([
+			[['node' => 'root', 'filter' => '40', 'group' => '', 'option' => ''], 'D[NAVIGATION_NODE][D][root][FILTER][D][40][AttributeId]'],
+			[['node' => 'root', 'filter' => '40', 'group' => '50', 'option' => ''], 'D[NAVIGATION_NODE][D][root][FILTER][D][40][PROPERTY][D][50][PropertyIds]'],
+			[['node' => 'root', 'filter' => '40', 'group' => '50', 'option' => '60'], 'D[NAVIGATION_NODE][D][root][FILTER][D][40][PROPERTY][D][50][OPTION][D][60][Values]'],
+		] as [$draft, $path]) {
+			$D['R']['NavigationFilterDraft'] = $draft;
+			$smarty->assign('D', $D);
+			$draftHtml = $smarty->fetch('extends:' . dirname(__DIR__) . '/system/template/admin__navigation.tpl|'
+				. __DIR__ . '/../../core/system/template/include/input.tpl');
+			$this->assertStringContainsString('id="navigationFilterDraftFields"', $draftHtml);
+			$this->assertContains($path, $_SESSION['Security']['Map']);
+		}
 		unset($C['Smarty'], $C['Template'], $C['fremeo/core']['CData'], $C['fremeo/shop']['CData']);
 		unset($D, $smarty, $C, $core);
 	}

@@ -1,3 +1,45 @@
+{function name="navigation_filter_option_fields" nodeId="" filterId="" groupId="" optionId=""}
+	{$path = "D[NAVIGATION_NODE][D][{$nodeId}][FILTER][D][{$filterId}][PROPERTY][D][{$groupId}][OPTION][D][{$optionId}]"}
+	<div data-navigation-filter-option="{$optionId|escape}">
+		{input p=['type' => 'hidden', 'id' => md5("{$path}[Values]"), 'name' => "{$path}[Values]", 'value' => '', 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'id' => md5("{$path}[Sort]"), 'name' => "{$path}[Sort]", 'value' => '', 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'id' => md5($path), 'name' => $path, 'value' => '', 'ischanged' => 1]}
+	</div>
+{/function}
+
+{function name="navigation_filter_group_fields" nodeId="" filterId="" groupId="" group=[] draft=[]}
+	{$path = "D[NAVIGATION_NODE][D][{$nodeId}][FILTER][D][{$filterId}][PROPERTY][D][{$groupId}]"}
+	<div data-navigation-filter-group="{$groupId|escape}">
+		{input p=['type' => 'hidden', 'id' => md5("{$path}[PropertyIds]"), 'name' => "{$path}[PropertyIds]", 'value' => '', 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'id' => md5("{$path}[Sort]"), 'name' => "{$path}[Sort]", 'value' => '', 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'id' => md5($path), 'name' => $path, 'value' => '', 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'id' => md5("{$path}[MatchMode]"), 'name' => "{$path}[MatchMode]", 'value' => '', 'ischanged' => 1]}
+		{foreach $group.OPTION.D|default:[] as $optionId => $option}
+			{navigation_filter_option_fields nodeId=$nodeId filterId=$filterId groupId=$groupId optionId=$optionId}
+		{/foreach}
+		{foreach $draft.OPTION.D|default:[] as $optionId => $option}
+			{if !isset($group.OPTION.D[$optionId])}{navigation_filter_option_fields nodeId=$nodeId filterId=$filterId groupId=$groupId optionId=$optionId}{/if}
+		{/foreach}
+	</div>
+{/function}
+
+{function name="navigation_filter_fields" nodeId="" filterId="" filter=[] draft=[]}
+	{$path = "D[NAVIGATION_NODE][D][{$nodeId}][FILTER][D][{$filterId}]"}
+	<div data-navigation-filter-fields="{$filterId|escape}">
+		{input p=['type' => 'hidden', 'id' => md5("{$path}[Active]"), 'name' => "{$path}[Active]", 'value' => '', 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'id' => md5("{$path}[AttributeId]"), 'name' => "{$path}[AttributeId]", 'value' => '', 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'id' => md5("{$path}[Sort]"), 'name' => "{$path}[Sort]", 'value' => '', 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'id' => md5("{$path}[DisplayType]"), 'name' => "{$path}[DisplayType]", 'value' => '', 'ischanged' => 1]}
+		{input p=['type' => 'hidden', 'id' => md5($path), 'name' => $path, 'value' => '', 'ischanged' => 1]}
+		{foreach $filter.PROPERTY.D|default:[] as $groupId => $group}
+			{navigation_filter_group_fields nodeId=$nodeId filterId=$filterId groupId=$groupId group=$group draft=$draft.PROPERTY.D[$groupId]|default:[]}
+		{/foreach}
+		{foreach $draft.PROPERTY.D|default:[] as $groupId => $group}
+			{if !isset($filter.PROPERTY.D[$groupId]) && is_array($group)}{navigation_filter_group_fields nodeId=$nodeId filterId=$filterId groupId=$groupId draft=$group}{/if}
+		{/foreach}
+	</div>
+{/function}
+
 {function name="navigation_fields" nodeId=""}
 	<div data-navigation-fields="{$nodeId|escape}">
 		{input p=['type' => 'hidden', 'id' => md5("navigation-active-{$nodeId}"), 'name' => "D[NAVIGATION_NODE][D][{$nodeId}][Active]", 'value' => $D.NAVIGATION_NODE.D[$nodeId].Active|default:'', 'ischanged' => 1]}
@@ -10,6 +52,12 @@
 				{input p=['type' => 'hidden', 'id' => md5("navigation-type-active-{$nodeId}-{$typeId}"), 'name' => "D[NAVIGATION_NODE][D][{$nodeId}][PRODUCT_TYPE][D][{$typeId}][Active]", 'value' => $D.NAVIGATION_NODE.D[$nodeId].PRODUCT_TYPE.D[$typeId].Active|default:'', 'ischanged' => 1]}
 				{input p=['type' => 'hidden', 'id' => md5("navigation-type-delete-{$nodeId}-{$typeId}"), 'name' => "D[NAVIGATION_NODE][D][{$nodeId}][PRODUCT_TYPE][D][{$typeId}]", 'value' => '', 'ischanged' => 1]}
 			</div>
+		{/foreach}
+		{foreach $D.NAVIGATION_NODE.D[$nodeId].FILTER.D|default:[] as $filterId => $filter}
+			{navigation_filter_fields nodeId=$nodeId filterId=$filterId filter=$filter draft=$D.R.NavigationDraft.D[$nodeId].FILTER.D[$filterId]|default:[]}
+		{/foreach}
+		{foreach $D.R.NavigationDraft.D[$nodeId].FILTER.D|default:[] as $filterId => $filter}
+			{if !isset($D.NAVIGATION_NODE.D[$nodeId].FILTER.D[$filterId]) && is_array($filter)}{navigation_filter_fields nodeId=$nodeId filterId=$filterId draft=$filter}{/if}
 		{/foreach}
 	</div>
 {/function}
@@ -35,6 +83,15 @@
 			<div class="border-top mt-2 pt-2">
 				<h3 class="h6">{i18n key="navigation_assigned"}</h3>
 				<div id="navigationAssigned" class="d-flex flex-wrap gap-1 small text-body-secondary">{i18n key="navigation_select_hint"}</div>
+			</div>
+			<div class="border-top mt-2 pt-2" id="navigationFilterPanel" hidden>
+				<h3 class="h6">{i18n key="navigation_filters"}</h3>
+				<div id="navigationFilterRows"></div>
+				<div class="d-flex flex-wrap gap-2">
+					<select id="navigationFilterAttribute" class="form-select form-select-sm w-auto" aria-label="{i18n key='navigation_filter_attribute'}"></select>
+					<select id="navigationFilterProperty" class="form-select form-select-sm w-auto" aria-label="{i18n key='navigation_filter_property'}"></select>
+					<button type="button" class="btn btn-outline-primary btn-sm" id="navigationFilterAdd" title="{i18n key='navigation_filter_add'}" aria-label="{i18n key='navigation_filter_add'}"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+				</div>
 			</div>
 		</section>
 		<section class="col-md-6 border rounded p-2" aria-labelledby="navigationTypesHeading">
@@ -73,9 +130,21 @@
 	{if $D.R.NavigationNewId|default:''}
 		<template id="navigationNewFields">{navigation_fields nodeId=$D.R.NavigationNewId}</template>
 	{/if}
+	{if $D.R.NavigationFilterDraft|default:[]}
+		<template id="navigationFilterDraftFields">
+			{if $D.R.NavigationFilterDraft.option != ''}
+				{navigation_filter_option_fields nodeId=$D.R.NavigationFilterDraft.node filterId=$D.R.NavigationFilterDraft.filter groupId=$D.R.NavigationFilterDraft.group optionId=$D.R.NavigationFilterDraft.option}
+			{elseif $D.R.NavigationFilterDraft.group != ''}
+				{navigation_filter_group_fields nodeId=$D.R.NavigationFilterDraft.node filterId=$D.R.NavigationFilterDraft.filter groupId=$D.R.NavigationFilterDraft.group}
+			{else}
+				{navigation_filter_fields nodeId=$D.R.NavigationFilterDraft.node filterId=$D.R.NavigationFilterDraft.filter}
+			{/if}
+		</template>
+	{/if}
 	<script type="application/json" id="navigationData">{json_encode($D.NAVIGATION_NODE.D|default:[], 15) nofilter}</script>
 	<script type="application/json" id="navigationDraft">{json_encode($D.R.NavigationDraft.D|default:[], 15) nofilter}</script>
 	<script type="application/json" id="navigationTypes">{json_encode($D.PRODUCT_TYPE.D|default:[], 15) nofilter}</script>
+	<script type="application/json" id="navigationAttributes">{json_encode($D.ATTRIBUTE.D|default:[], 15) nofilter}</script>
 	<div id="navigationLabels" hidden
 		data-new="{i18n key="navigation_new"}" data-rename="{i18n key="navigation_rename"}"
 		data-move="{i18n key="navigation_move"}" data-delete="{i18n key="navigation_delete"}"
@@ -83,6 +152,14 @@
 		data-draft-error="{i18n key="navigation_draft_error"}" data-menu="{i18n key="navigation_menu"}"
 		data-expand="{i18n key="navigation_expand"}" data-collapse="{i18n key="navigation_collapse"}"
 		data-none="{i18n key="navigation_none"}" data-remove="{i18n key="navigation_remove"}"></div>
+	<div id="navigationFilterLabels" hidden
+		data-active="{i18n key='navigation_filter_active'}" data-type="{i18n key='navigation_filter_type'}"
+		data-checkbox="{i18n key='navigation_filter_checkbox'}" data-radio="{i18n key='navigation_filter_radio'}" data-dropdown="{i18n key='navigation_filter_dropdown'}"
+		data-sort="{i18n key='navigation_filter_sort'}" data-remove="{i18n key='navigation_filter_remove'}"
+		data-property="{i18n key='navigation_filter_property'}" data-group-add="{i18n key='navigation_filter_group_add'}"
+					data-option-add="{i18n key='navigation_filter_option_add'}" data-up="{i18n key='navigation_filter_up'}" data-down="{i18n key='navigation_filter_down'}"
+					data-match-mode="{i18n key='navigation_filter_match_mode'}" data-or="{i18n key='navigation_filter_or'}" data-and="{i18n key='navigation_filter_and'}"
+					data-yes="{i18n key='navigation_filter_yes'}" data-no="{i18n key='navigation_filter_no'}"></div>
 	<script>
 	{literal}
 	(() => {
@@ -102,11 +179,26 @@
 		const errorBox = document.getElementById('navigationError');
 		const nodes = JSON.parse(document.getElementById('navigationData').textContent);
 		const types = JSON.parse(document.getElementById('navigationTypes').textContent);
+		const attributes = JSON.parse(document.getElementById('navigationAttributes').textContent);
+		const filterPanel = document.getElementById('navigationFilterPanel');
+		const filterRows = document.getElementById('navigationFilterRows');
+		const filterAttribute = document.getElementById('navigationFilterAttribute');
+		const filterProperty = document.getElementById('navigationFilterProperty');
+		const filterLabels = document.getElementById('navigationFilterLabels').dataset;
 		const draft = JSON.parse(document.getElementById('navigationDraft').textContent);
 		const initial = new Set(Object.keys(nodes));
 		const baseline = Object.fromEntries(Object.entries(nodes).map(([id, node]) => [id, new Set(Object.keys(node.PRODUCT_TYPE?.D || {}))]));
 		let selected = null, expanded = new Set(), timestamp = Date.now(), dialogAction = '', dialogId = '', dialogSequence = 0;
 		let draggedNode = null, draggedType = null;
+		const filterBaseline = Object.fromEntries(Object.entries(nodes).map(([id, node]) => [id, structuredClone(node.FILTER?.D || {})]));
+		const usedFilterIds = new Set();
+		Object.values(nodes).forEach(node => Object.entries(node.FILTER?.D || {}).forEach(([filterId, filter]) => {
+			usedFilterIds.add(filterId);
+			Object.entries(filter.PROPERTY?.D || {}).forEach(([groupId, group]) => {
+				usedFilterIds.add(groupId);
+				Object.keys(group.OPTION?.D || {}).forEach(id => usedFilterIds.add(id));
+			});
+		}));
 		fields.querySelectorAll('input').forEach(input => { input.disabled = true; });
 
 		const container = id => Array.from(fields.children).find(item => item.dataset.navigationFields === id);
@@ -186,6 +278,268 @@
 			} while (nodes[id] || initial.has(id));
 			return id;
 		};
+		const nextFilterId = () => {
+			let id;
+			do { id = nextId(); } while (usedFilterIds.has(id));
+			usedFilterIds.add(id);
+			return id;
+		};
+		const eligibleProperties = attribute => Object.entries(attribute?.PROPERTY?.D || {}).filter(([, property]) =>
+			Number(property.Active ?? 1) === 1 && ['select', 'selection', 'radio', 'multiselect', 'checkbox'].includes(property.FieldType || ''));
+		const propertyTitle = (attributeId, propertyId) => attributes[attributeId]?.PROPERTY?.D?.[propertyId]?.LANGUAGE?.D?.DE?.Title || propertyId;
+		const attributeTitle = id => attributes[id]?.LANGUAGE?.D?.DE?.Title || id;
+		const propertyOptions = (attributeId, propertyId) => {
+			const property = attributes[attributeId]?.PROPERTY?.D?.[propertyId] || {};
+			if (property.FieldType === 'checkbox') return [['0', filterLabels.no], ['1', filterLabels.yes]];
+			let options;
+			try { options = JSON.parse((Number(property.I18n) === 1 && property.LANGUAGE?.D?.DE?.Enum) || property.Enum || '[]'); }
+			catch { options = []; }
+			return (Array.isArray(options) ? options : []).filter(value => typeof value === 'string' || typeof value === 'number').map(value => {
+				const parts = String(value).split('|');
+				return [parts[0], parts[1] ?? parts[0]];
+			}).sort((first, second) => first[1].localeCompare(second[1], 'de', {numeric: true, sensitivity: 'base'}) || String(first[0]).localeCompare(String(second[0]), 'de', {numeric: true, sensitivity: 'base'}));
+		};
+		const filterWrapper = (nodeId, filterId) => Array.from(container(nodeId).querySelectorAll('[data-navigation-filter-fields]')).find(item => item.dataset.navigationFilterFields === filterId);
+		const groupWrapper = (nodeId, filterId, groupId) => Array.from(filterWrapper(nodeId, filterId).querySelectorAll('[data-navigation-filter-group]')).find(item => item.dataset.navigationFilterGroup === groupId);
+		const optionWrapper = (nodeId, filterId, groupId, optionId) => Array.from(groupWrapper(nodeId, filterId, groupId).querySelectorAll('[data-navigation-filter-option]')).find(item => item.dataset.navigationFilterOption === optionId);
+		const setFilterField = (wrapper, index, value) => {
+			const input = wrapper.querySelectorAll(':scope > input')[index];
+			input.disabled = false;
+			input.value = value;
+		};
+		let pendingDrafts = 0;
+		const saveButton = document.querySelector('[form="navigationForm"][type="submit"]');
+		document.getElementById('navigationForm').addEventListener('submit', event => { if (pendingDrafts) event.preventDefault(); });
+		const draftFields = async (nodeId, filterId, groupId = '', optionId = '') => {
+			pendingDrafts++;
+			if (saveButton) saveButton.disabled = true;
+			try {
+			const url = new URL(location.href);
+			['R[NavigationDraftId]', 'R[NavigationFilterGroup]', 'R[NavigationFilterOption]'].forEach(key => url.searchParams.delete(key));
+			url.searchParams.set('R[NavigationFilterNode]', nodeId);
+			url.searchParams.set('R[NavigationFilterId]', filterId);
+			if (!initial.has(nodeId)) url.searchParams.set('R[NavigationDraftId]', nodeId);
+			if (groupId) url.searchParams.set('R[NavigationFilterGroup]', groupId);
+			if (optionId) url.searchParams.set('R[NavigationFilterOption]', optionId);
+			const response = await fetch(url, {cache: 'no-store'});
+			if (!response.ok) throw new Error('draft');
+			const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+			const content = page.getElementById('navigationFilterDraftFields')?.content.firstElementChild;
+			if (!content) throw new Error('draft');
+			content.querySelectorAll('input').forEach(input => { input.disabled = true; });
+			return content;
+			} finally {
+				pendingDrafts--;
+				if (saveButton && !pendingDrafts) saveButton.disabled = false;
+			}
+		};
+		const iconButton = (icon, label, action) => {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'btn btn-outline-secondary btn-sm py-0 px-1';
+			button.title = label;
+			button.setAttribute('aria-label', label);
+			const symbol = document.createElement('i');
+			symbol.className = 'fa-solid ' + icon;
+			symbol.setAttribute('aria-hidden', 'true');
+			button.append(symbol);
+			button.addEventListener('click', action);
+			return button;
+		};
+		const sortInput = (value, label, onChange) => {
+			const input = document.createElement('input');
+			input.type = 'number';
+			input.className = 'form-control form-control-sm';
+			input.style.width = '5rem';
+			input.value = value ?? '';
+			input.setAttribute('aria-label', label);
+			input.addEventListener('change', () => onChange(input.value));
+			return input;
+		};
+		const updateFilterChoices = () => {
+			const current = filterAttribute.value;
+			filterAttribute.replaceChildren();
+			Object.entries(attributes).filter(([, attribute]) => attribute.Section === 'ARTICLE' && Number(attribute.Active) === 1 && eligibleProperties(attribute).length)
+				.sort(([first], [second]) => attributeTitle(first).localeCompare(attributeTitle(second), 'de')).forEach(([id]) => filterAttribute.add(new Option(attributeTitle(id), id)));
+			if (Array.from(filterAttribute.options).some(option => option.value === current)) filterAttribute.value = current;
+			updatePropertyChoices();
+		};
+		const updatePropertyChoices = () => {
+			filterProperty.replaceChildren();
+			eligibleProperties(attributes[filterAttribute.value]).forEach(([id]) => filterProperty.add(new Option(propertyTitle(filterAttribute.value, id), id)));
+			document.getElementById('navigationFilterAdd').disabled = !filterProperty.options.length;
+		};
+		filterAttribute.addEventListener('change', updatePropertyChoices);
+		const renderFilters = () => {
+			filterPanel.hidden = selected === null || !nodes[selected];
+			filterRows.replaceChildren();
+			if (filterPanel.hidden) return;
+			const nodeId = selected;
+			const filters = nodes[nodeId].FILTER?.D || {};
+			Object.entries(filters).sort(([firstId, first], [secondId, second]) =>
+				(first.Sort == null || first.Sort === '') - (second.Sort == null || second.Sort === '') || (Number(first.Sort) || 0) - (Number(second.Sort) || 0)
+				|| attributeTitle(first.AttributeId).localeCompare(attributeTitle(second.AttributeId), 'de') || firstId.localeCompare(secondId)).forEach(([filterId, filter]) => {
+				const attributeId = filter.AttributeId || '';
+				const section = document.createElement('div');
+				section.className = 'border-bottom py-2';
+				section.dataset.filterId = filterId;
+				const header = document.createElement('div');
+				header.className = 'd-flex flex-wrap align-items-center gap-2';
+				const title = document.createElement('strong');
+				title.textContent = attributeTitle(attributeId);
+				header.append(title);
+				const activeLabel = document.createElement('label');
+				const active = document.createElement('input');
+				active.type = 'checkbox'; active.checked = Number(filter.Active) === 1;
+				active.addEventListener('change', () => { filter.Active = active.checked ? '1' : '0'; setFilterField(filterWrapper(nodeId, filterId), 0, filter.Active); });
+				activeLabel.append(active, document.createTextNode(' ' + filterLabels.active));
+				header.append(activeLabel);
+				const display = document.createElement('select');
+				display.className = 'form-select form-select-sm w-auto';
+				display.setAttribute('aria-label', filterLabels.type + ': ' + title.textContent);
+				['checkbox', 'radio', 'dropdown'].forEach(value => display.add(new Option(filterLabels[value], value)));
+				display.value = filter.DisplayType || 'checkbox';
+				display.addEventListener('change', () => { filter.DisplayType = display.value; setFilterField(filterWrapper(nodeId, filterId), 3, display.value); });
+				header.append(display, sortInput(filter.Sort, filterLabels.sort + ': ' + title.textContent, value => { filter.Sort = value; setFilterField(filterWrapper(nodeId, filterId), 2, value); }));
+				header.append(iconButton('fa-trash', filterLabels.remove + ': ' + title.textContent, () => {
+					const wrapper = filterWrapper(nodeId, filterId);
+					wrapper.querySelectorAll('input').forEach(input => { input.disabled = true; });
+					if (filterBaseline[nodeId]?.[filterId]) setFilterField(wrapper, 4, '__DELETE__'); else wrapper.remove();
+					delete filters[filterId]; renderFilters();
+				}));
+				section.append(header);
+				const groups = filter.PROPERTY?.D || {};
+				Object.entries(groups).sort(([firstId, first], [secondId, second]) =>
+					(first.Sort == null || first.Sort === '') - (second.Sort == null || second.Sort === '') || (Number(first.Sort) || 0) - (Number(second.Sort) || 0)
+					|| String(first.PropertyIds || '').split('|').map(id => propertyTitle(attributeId, id)).join(' / ').localeCompare(String(second.PropertyIds || '').split('|').map(id => propertyTitle(attributeId, id)).join(' / '), 'de') || firstId.localeCompare(secondId)).forEach(([groupId, group]) => {
+					const box = document.createElement('div'); box.className = 'ms-3 mt-2'; box.dataset.groupId = groupId;
+					const groupHeader = document.createElement('div'); groupHeader.className = 'd-flex flex-wrap align-items-center gap-2';
+					const propertyIds = String(group.PropertyIds || '').split('|').filter(Boolean);
+					const combinations = group.OPTION?.D || {};
+					propertyIds.forEach((propertyId, index) => {
+						const chip = document.createElement('span'); chip.className = 'd-inline-flex align-items-center gap-1';
+						const label = document.createElement('span'); label.textContent = propertyTitle(attributeId, propertyId); chip.append(label);
+						const moveProperty = direction => {
+							const other = index + direction;
+							if (other < 0 || other >= propertyIds.length) return;
+							[propertyIds[index], propertyIds[other]] = [propertyIds[other], propertyIds[index]];
+							group.PropertyIds = propertyIds.join('|'); setFilterField(groupWrapper(nodeId, filterId, groupId), 0, group.PropertyIds);
+							Object.entries(combinations).forEach(([optionId, option]) => {
+								let values; try { values = JSON.parse(option.Values || '[]'); } catch { return; }
+								if (!Array.isArray(values) || values.length !== propertyIds.length) return;
+								[values[index], values[other]] = [values[other], values[index]];
+								option.Values = JSON.stringify(values); setFilterField(optionWrapper(nodeId, filterId, groupId, optionId), 0, option.Values);
+							});
+							renderFilters();
+						};
+						const up = iconButton('fa-arrow-up', filterLabels.up + ': ' + propertyId, () => moveProperty(-1)); up.disabled = index === 0;
+						const down = iconButton('fa-arrow-down', filterLabels.down + ': ' + propertyId, () => moveProperty(1)); down.disabled = index === propertyIds.length - 1;
+						const remove = iconButton('fa-trash', filterLabels.remove + ': ' + propertyId, () => {
+							propertyIds.splice(index, 1); group.PropertyIds = propertyIds.join('|'); setFilterField(groupWrapper(nodeId, filterId, groupId), 0, group.PropertyIds); renderFilters();
+						});
+						remove.disabled = Object.keys(combinations).length > 0;
+						chip.append(up, down, remove); groupHeader.append(chip);
+					});
+					groupHeader.append(sortInput(group.Sort, filterLabels.sort + ': ' + filterLabels.property, value => { group.Sort = value; setFilterField(groupWrapper(nodeId, filterId, groupId), 1, value); }));
+					const matchMode = document.createElement('select');
+					matchMode.className = 'form-select form-select-sm w-auto';
+					matchMode.setAttribute('aria-label', filterLabels.matchMode);
+					matchMode.add(new Option(filterLabels.or, 'OR'));
+					matchMode.add(new Option(filterLabels.and, 'AND'));
+					matchMode.value = group.MatchMode === 'AND' ? 'AND' : 'OR';
+					setFilterField(groupWrapper(nodeId, filterId, groupId), 3, matchMode.value);
+					matchMode.addEventListener('change', () => { group.MatchMode = matchMode.value; setFilterField(groupWrapper(nodeId, filterId, groupId), 3, matchMode.value); });
+					groupHeader.append(matchMode);
+					groupHeader.append(iconButton('fa-trash', filterLabels.remove + ': ' + filterLabels.property, () => {
+						const wrapper = groupWrapper(nodeId, filterId, groupId);
+						wrapper.querySelectorAll('input').forEach(input => { input.disabled = true; });
+						if (filterBaseline[nodeId]?.[filterId]?.PROPERTY?.D?.[groupId]) setFilterField(wrapper, 2, '__DELETE__'); else wrapper.remove();
+						delete groups[groupId]; renderFilters();
+					}));
+					box.append(groupHeader);
+					const propertySelect = document.createElement('select'); propertySelect.className = 'form-select form-select-sm w-auto';
+					propertySelect.setAttribute('aria-label', filterLabels.property);
+					eligibleProperties(attributes[attributeId]).filter(([id]) => !propertyIds.includes(id)).forEach(([id]) => propertySelect.add(new Option(propertyTitle(attributeId, id), id)));
+					const addProperty = iconButton('fa-plus', filterLabels.property, () => {
+						if (!propertySelect.value) return;
+						propertyIds.push(propertySelect.value); group.PropertyIds = propertyIds.join('|'); setFilterField(groupWrapper(nodeId, filterId, groupId), 0, group.PropertyIds); renderFilters();
+					});
+					addProperty.disabled = !propertySelect.options.length || Object.keys(combinations).length > 0;
+					const propertyControls = document.createElement('div'); propertyControls.className = 'd-flex flex-wrap gap-2 mt-1'; propertyControls.append(propertySelect, addProperty); box.append(propertyControls);
+					Object.entries(combinations).sort(([firstId, first], [secondId, second]) => (Number(first.Sort) || 0) - (Number(second.Sort) || 0) || firstId.localeCompare(secondId)).forEach(([optionId, option]) => {
+						let values; try { values = JSON.parse(option.Values || '[]'); } catch { values = []; }
+						if (!Array.isArray(values)) values = [];
+						const row = document.createElement('div'); row.className = 'd-flex flex-wrap align-items-center gap-2 mt-1';
+						const label = values.map((value, index) => propertyOptions(attributeId, propertyIds[index]).find(([id]) => id === String(value))?.[1] ?? value).join(' ');
+						propertyIds.forEach((propertyId, index) => {
+							const select = document.createElement('select'); select.className = 'form-select form-select-sm w-auto';
+							select.setAttribute('aria-label', propertyTitle(attributeId, propertyId) + ': ' + label);
+							propertyOptions(attributeId, propertyId).forEach(([value, text]) => select.add(new Option(text, value)));
+							if (!Array.from(select.options).some(item => item.value === String(values[index] ?? ''))) select.add(new Option(String(values[index] ?? ''), String(values[index] ?? '')));
+							select.value = String(values[index] ?? '');
+							select.addEventListener('change', () => {
+								values[index] = select.value; option.Values = JSON.stringify(values);
+								setFilterField(optionWrapper(nodeId, filterId, groupId, optionId), 0, option.Values);
+							});
+							row.append(select);
+						});
+						row.append(sortInput(option.Sort, filterLabels.sort + ': ' + label, value => { option.Sort = value; setFilterField(optionWrapper(nodeId, filterId, groupId, optionId), 1, value); }));
+						row.append(iconButton('fa-trash', filterLabels.remove + ': ' + label, () => {
+							const wrapper = optionWrapper(nodeId, filterId, groupId, optionId);
+							wrapper.querySelectorAll('input').forEach(input => { input.disabled = true; });
+							if (filterBaseline[nodeId]?.[filterId]?.PROPERTY?.D?.[groupId]?.OPTION?.D?.[optionId]) setFilterField(wrapper, 2, '__DELETE__'); else wrapper.remove();
+							delete combinations[optionId]; renderFilters();
+						})); box.append(row);
+					});
+					if (propertyIds.length > 1) {
+						const controls = document.createElement('div'); controls.className = 'd-flex flex-wrap gap-2 mt-1';
+						const selects = propertyIds.map(propertyId => {
+							const select = document.createElement('select'); select.className = 'form-select form-select-sm w-auto'; select.setAttribute('aria-label', propertyTitle(attributeId, propertyId));
+							propertyOptions(attributeId, propertyId).forEach(([value, label]) => select.add(new Option(label, value))); controls.append(select); return select;
+						});
+						const addOption = iconButton('fa-plus', filterLabels.optionAdd, async () => {
+							addOption.disabled = true;
+							try {
+								const optionId = nextFilterId(); const wrapper = await draftFields(nodeId, filterId, groupId, optionId);
+								groupWrapper(nodeId, filterId, groupId).append(wrapper);
+								group.OPTION ||= {D: {}}; group.OPTION.D ||= {};
+								const option = {Values: JSON.stringify(selects.map(select => select.value)), Sort: String((Object.keys(combinations).length + 1) * 10)};
+								group.OPTION.D[optionId] = option; setFilterField(wrapper, 0, option.Values); setFilterField(wrapper, 1, option.Sort); renderFilters();
+							} catch { showError(labels.draftError); } finally { addOption.disabled = false; }
+						});
+						addOption.disabled = selects.some(select => !select.options.length); controls.append(addOption); box.append(controls);
+					}
+					section.append(box);
+				});
+				const addGroup = iconButton('fa-plus', filterLabels.groupAdd, async () => {
+					addGroup.disabled = true;
+					try {
+						const groupId = nextFilterId(); const wrapper = await draftFields(nodeId, filterId, groupId);
+						filterWrapper(nodeId, filterId).append(wrapper); filter.PROPERTY ||= {D: {}}; filter.PROPERTY.D ||= {};
+				filter.PROPERTY.D[groupId] = {Sort: String((Object.keys(groups).length + 1) * 10), MatchMode: 'OR'};
+					setFilterField(wrapper, 1, filter.PROPERTY.D[groupId].Sort); setFilterField(wrapper, 3, 'OR'); renderFilters();
+					} catch { showError(labels.draftError); } finally { addGroup.disabled = false; }
+				});
+				section.append(addGroup); filterRows.append(section);
+			});
+			updateFilterChoices();
+		};
+		document.getElementById('navigationFilterAdd').addEventListener('click', async event => {
+			const nodeId = selected, attributeId = filterAttribute.value, propertyId = filterProperty.value;
+			if (!nodeId || !attributeId || !propertyId) return;
+			const button = event.currentTarget; button.disabled = true;
+			try {
+				const filterId = nextFilterId(), groupId = nextFilterId();
+				const wrapper = await draftFields(nodeId, filterId);
+				const group = await draftFields(nodeId, filterId, groupId);
+				wrapper.append(group); container(nodeId).append(wrapper);
+				nodes[nodeId].FILTER ||= {D: {}}; nodes[nodeId].FILTER.D ||= {};
+					const filter = {Active: '1', AttributeId: attributeId, Sort: String((Object.keys(nodes[nodeId].FILTER.D).length + 1) * 10), DisplayType: 'checkbox', PROPERTY: {D: {[groupId]: {PropertyIds: propertyId, Sort: '10', MatchMode: 'OR'}}}};
+				nodes[nodeId].FILTER.D[filterId] = filter;
+				[filter.Active, filter.AttributeId, filter.Sort, filter.DisplayType].forEach((value, index) => setFilterField(wrapper, index, value));
+				setFilterField(group, 0, propertyId); setFilterField(group, 1, '10'); setFilterField(group, 3, 'OR'); renderFilters();
+			} catch { showError(labels.draftError); } finally { button.disabled = false; }
+		});
 		const validMove = (id, target) => {
 			if (target === '') return true;
 			if (!nodes[target]) return false;
@@ -327,6 +681,7 @@
 			tree.setAttribute('role', 'tree');
 			orderedChildren('').forEach(id => tree.append(renderNode(id)));
 			renderAssigned();
+			renderFilters();
 			if (focusId !== null) tree.querySelector(`[data-id="${CSS.escape(focusId)}"] .fremeo-tree-toggle`)?.focus();
 		};
 
@@ -345,6 +700,51 @@
 				if (change === '__DELETE__' || change === null) unassign(id, typeId);
 				else if (Number(change?.Active) === 1) assign(id, typeId);
 			});
+			if (value.FILTER?.D) {
+				nodes[id].FILTER ||= {D: {}};
+				nodes[id].FILTER.D ||= {};
+				Object.entries(value.FILTER.D).forEach(([filterId, change]) => {
+					const wrapper = filterWrapper(id, filterId);
+					if (!wrapper) return;
+					usedFilterIds.add(filterId);
+					if (change === '__DELETE__' || change === null) {
+						delete nodes[id].FILTER.D[filterId]; setFilterField(wrapper, 4, '__DELETE__'); return;
+					}
+					const filter = nodes[id].FILTER.D[filterId] ||= {};
+					['Active', 'AttributeId', 'Sort', 'DisplayType'].forEach((key, index) => {
+						if (Object.hasOwn(change, key)) { filter[key] = change[key]; setFilterField(wrapper, index, change[key]); }
+					});
+					if (!change.PROPERTY?.D) return;
+					filter.PROPERTY ||= {D: {}}; filter.PROPERTY.D ||= {};
+					Object.entries(change.PROPERTY.D).forEach(([groupId, groupChange]) => {
+						const groupFields = groupWrapper(id, filterId, groupId);
+						if (!groupFields) return;
+						usedFilterIds.add(groupId);
+						if (groupChange === '__DELETE__' || groupChange === null) {
+							delete filter.PROPERTY.D[groupId]; setFilterField(groupFields, 2, '__DELETE__'); return;
+						}
+						const group = filter.PROPERTY.D[groupId] ||= {};
+						['PropertyIds', 'Sort'].forEach((key, index) => {
+							if (Object.hasOwn(groupChange, key)) { group[key] = groupChange[key]; setFilterField(groupFields, index, groupChange[key]); }
+						});
+						if (Object.hasOwn(groupChange, 'MatchMode')) { group.MatchMode = groupChange.MatchMode; setFilterField(groupFields, 3, groupChange.MatchMode); }
+						if (!groupChange.OPTION?.D) return;
+						group.OPTION ||= {D: {}}; group.OPTION.D ||= {};
+						Object.entries(groupChange.OPTION.D).forEach(([optionId, optionChange]) => {
+							const optionFields = optionWrapper(id, filterId, groupId, optionId);
+							if (!optionFields) return;
+							usedFilterIds.add(optionId);
+							if (optionChange === '__DELETE__' || optionChange === null) {
+								delete group.OPTION.D[optionId]; setFilterField(optionFields, 2, '__DELETE__'); return;
+							}
+							const option = group.OPTION.D[optionId] ||= {};
+							['Values', 'Sort'].forEach((key, index) => {
+								if (Object.hasOwn(optionChange, key)) { option[key] = optionChange[key]; setFilterField(optionFields, index, optionChange[key]); }
+							});
+						});
+					});
+				});
+			}
 		});
 
 		window.FremeoTree.mount(typeTree, Object.keys(types).map(id => ({

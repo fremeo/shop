@@ -13,6 +13,156 @@ class FrontendArticleListTest extends TestCase {
 		if (!defined('SCRIPT_NAME')) define('SCRIPT_NAME', '/test/');
 	}
 
+	public function testNavigationFiltersUseConfiguredOptionsWithoutFilteringArticles(): void {
+		$tmp = sys_get_temp_dir() . '/shop_navigation_filter_' . bin2hex(random_bytes(6));
+		$session = $_SESSION ?? [];
+		try {
+			$C = new Container();
+			$db = new class(['DB' => ['FILENAME' => $tmp . '/data.db', 'FILENAME_C' => $tmp . '/cache.db']]) extends CData {
+				public array $queries = [];
+				function get_object(&$D = null, &$F = null, $Parent_Hash = [], $Parent_Type = '', $Parent_Id = '') {
+					$this->queries[] = $F;
+					return parent::get_object($D, $F, $Parent_Hash, $Parent_Type, $Parent_Id);
+				}
+			};
+			$db->registerPattern(require __DIR__ . '/../../core/system/default/default.global.pattern.php');
+			$db->registerPattern(require __DIR__ . '/../system/default/default.pattern.php');
+			$C->set('CData', $db, 'fremeo/shop');
+			$seed['ARTICLE']['D']['article'] = ['Active' => 1, 'ParentId' => ''];
+			$seed['ATTRIBUTE']['D']['Color'] = ['Active' => 1, 'Section' => 'ARTICLE', 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Farbe']]], 'PROPERTY' => ['D' => [
+				'Value' => ['Active' => 1, 'FieldType' => 'select', 'Enum' => '["red|Rot","blue|Blau"]'],
+				'Unit' => ['Active' => 1, 'FieldType' => 'select', 'Enum' => '["v|Volt"]'],
+				'Text' => ['Active' => 1, 'FieldType' => 'text'],
+			]]];
+			$seed['NAVIGATION_NODE']['D']['node'] = ['Active' => 1, 'LANGUAGE' => ['D' => ['DE' => ['LinkId' => hash('crc32b', 'schalter')]]], 'FILTER' => ['D' => [
+				'color' => ['Active' => 1, 'AttributeId' => 'Color', 'DisplayType' => 'checkbox', 'PROPERTY' => ['D' => [
+					'single' => ['PropertyIds' => 'Value', 'Sort' => 1],
+					'combo' => ['PropertyIds' => 'Value|Unit', 'Sort' => 2, 'OPTION' => ['D' => [
+						'configured' => ['Values' => '["red","v"]'],
+					]]],
+					'free' => ['PropertyIds' => 'Text', 'Sort' => 3],
+				]]],
+				'inactive' => ['Active' => 0, 'AttributeId' => 'Color', 'DisplayType' => 'radio'],
+			]]];
+			$db->set_object($seed);
+			$R = ['SEO_URL' => 'schalter'];
+			$D = ['R' => &$R];
+			$F = [];
+			include __DIR__ . '/../system/frontend__article.list.php';
+			$this->assertTrue($R['ArticleFilterVisible']);
+			$this->assertCount(1, $R['ArticleFilters']);
+			$this->assertSame('Farbe', $R['ArticleFilters'][0]['title']);
+			$this->assertSame(['Blau', 'Rot'], array_column($R['ArticleFilters'][0]['groups'][0]['options'], 'label'));
+			$this->assertSame(['Rot Volt'], array_column($R['ArticleFilters'][0]['groups'][1]['options'], 'label'));
+			$this->assertCount(2, $R['ArticleFilters'][0]['groups']);
+			$this->assertArrayHasKey('article', $D['ARTICLE']['D']);
+			$this->assertSame([], $F);
+			$articleQueries = array_values(array_filter($db->queries, static fn ($query) => isset($query['ARTICLE'])));
+			$db->queries = [];
+			$R = []; $D = ['R' => &$R]; $F = [];
+			include __DIR__ . '/../system/frontend__article.list.php';
+			$this->assertSame($articleQueries, array_values(array_filter($db->queries, static fn ($query) => isset($query['ARTICLE']))));
+		} finally {
+			$_SESSION = $session;
+			unset($C, $db);
+			gc_collect_cycles();
+			(new Filesystem())->remove($tmp);
+		}
+	}
+
+	public function testNavigationFilterOrAndAndVariantSelection(): void {
+		$tmp = sys_get_temp_dir() . '/shop_filter_effect_' . bin2hex(random_bytes(6));
+		$session = $_SESSION ?? [];
+		try {
+			$C = new Container();
+			$db = new CData(['DB' => ['FILENAME' => $tmp . '/data.db', 'FILENAME_C' => $tmp . '/cache.db']]);
+			$db->registerPattern(require __DIR__ . '/../../core/system/default/default.global.pattern.php');
+			$db->registerPattern(require __DIR__ . '/../system/default/default.pattern.php');
+			$C->set('CData', $db, 'fremeo/shop');
+			$seed['ATTRIBUTE']['D']['Color'] = ['Active' => 1, 'Section' => 'ARTICLE', 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Farbe']]], 'PROPERTY' => ['D' => [
+				'ColorMap' => ['Active' => 1, 'FieldType' => 'select', 'Enum' => '["Blue","Red"]'],
+			]]];
+			$seed['ATTRIBUTE']['D']['Brand'] = ['Active' => 1, 'Section' => 'ARTICLE', 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Marke']]], 'PROPERTY' => ['D' => [
+				'Brand' => ['Active' => 1, 'FieldType' => 'select', 'Enum' => '["fuchswerk"]'],
+			]]];
+			$seed['NAVIGATION_NODE']['D']['node'] = ['Active' => 1, 'LANGUAGE' => ['D' => ['DE' => ['LinkId' => hash('crc32b', 'schalter')]]], 'FILTER' => ['D' => [
+				'color-filter' => ['Active' => 1, 'AttributeId' => 'Color', 'DisplayType' => 'checkbox', 'PROPERTY' => ['D' => [
+					'color-group' => ['PropertyIds' => 'ColorMap', 'MatchMode' => 'OR', 'Sort' => 10],
+				]]],
+				'brand-filter' => ['Active' => 1, 'AttributeId' => 'Brand', 'DisplayType' => 'checkbox', 'PROPERTY' => ['D' => [
+					'brand-group' => ['PropertyIds' => 'Brand', 'MatchMode' => 'OR', 'Sort' => 10],
+				]]],
+			]]];
+			$seed['ARTICLE']['D']['parent'] = ['Active' => 1, 'ParentId' => ''];
+			$seed['ARTICLE']['D']['blue'] = ['Active' => 1, 'ParentId' => 'parent', 'ATTRIBUTE' => ['D' => [
+				'Color' => ['ITEM' => ['D' => ['item' => ['PROPERTY' => ['D' => ['ColorMap' => ['Value' => 'Blue']]]]]]],
+				'Brand' => ['ITEM' => ['D' => ['item' => ['PROPERTY' => ['D' => ['Brand' => ['Value' => 'fuchswerk']]]]]]],
+			]]];
+			$seed['ARTICLE']['D']['red'] = ['Active' => 1, 'ParentId' => 'parent', 'ATTRIBUTE' => ['D' => [
+				'Color' => ['ITEM' => ['D' => ['item' => ['PROPERTY' => ['D' => ['ColorMap' => ['Value' => 'Red']]]]]]],
+				'Brand' => ['ITEM' => ['D' => ['item' => ['PROPERTY' => ['D' => ['Brand' => ['Value' => 'fuchswerk']]]]]]],
+			]]];
+			$db->set_object($seed);
+
+			$R = ['SEO_URL' => 'schalter', 'Filter' => 'color-group.o~Blue~Red__brand-group.o~fuchswerk'];
+			$D = ['R' => &$R];
+			$F = [];
+			include __DIR__ . '/../system/frontend__article.list.php';
+			$this->assertArrayHasKey('parent', $D['ARTICLE']['D']);
+			$this->assertSame('red', $R['ArticleFilterVariantSelected']['parent']);
+			$this->assertTrue($R['ArticleFilterVariantMatches']['parent']['blue']);
+			$this->assertTrue($R['ArticleFilterVariantMatches']['parent']['red']);
+
+			$R = ['SEO_URL' => 'schalter', 'Filter' => 'color-group.a~Blue~Red'];
+			$D = ['R' => &$R];
+			$F = [];
+			include __DIR__ . '/../system/frontend__article.list.php';
+			$this->assertArrayNotHasKey('parent', $D['ARTICLE']['D'] ?? []);
+		} finally {
+			$_SESSION = $session;
+			unset($C, $db);
+			gc_collect_cycles();
+			(new Filesystem())->remove($tmp);
+		}
+	}
+
+	public function testNavigationFilterVisibilityForMissingInactiveAndEmptyFilters(): void {
+		$tmp = sys_get_temp_dir() . '/shop_filter_visibility_' . bin2hex(random_bytes(6));
+		$session = $_SESSION ?? [];
+		try {
+			$C = new Container();
+			$db = new CData(['DB' => ['FILENAME' => $tmp . '/data.db', 'FILENAME_C' => $tmp . '/cache.db']]);
+			$db->registerPattern(require __DIR__ . '/../../core/system/default/default.global.pattern.php');
+			$db->registerPattern(require __DIR__ . '/../system/default/default.pattern.php');
+			$C->set('CData', $db, 'fremeo/shop');
+			$seed['ATTRIBUTE']['D']['Empty'] = ['Active' => 1, 'Section' => 'ARTICLE', 'PROPERTY' => ['D' => [
+				'Value' => ['Active' => 1, 'FieldType' => 'select', 'Enum' => '[]'],
+			]]];
+			$seed['NAVIGATION_NODE']['D']['inactive'] = ['LANGUAGE' => ['D' => ['DE' => ['LinkId' => hash('crc32b', 'inactive')]]], 'FILTER' => ['D' => [
+				'filter' => ['Active' => 0, 'AttributeId' => 'Empty', 'DisplayType' => 'checkbox'],
+			]]];
+			$seed['NAVIGATION_NODE']['D']['empty'] = ['LANGUAGE' => ['D' => ['DE' => ['LinkId' => hash('crc32b', 'empty')]]], 'FILTER' => ['D' => [
+				'filter' => ['Active' => 1, 'AttributeId' => 'Empty', 'DisplayType' => 'checkbox', 'PROPERTY' => ['D' => ['group' => ['PropertyIds' => 'Value']]]],
+			]]];
+			$db->set_object($seed);
+			$run = static function (string $url) use ($C): array {
+				$R = ['SEO_URL' => $url]; $D = ['R' => &$R]; $F = [];
+				include __DIR__ . '/../system/frontend__article.list.php';
+				return $R;
+			};
+			$this->assertFalse($run('missing')['ArticleFilterVisible']);
+			$this->assertFalse($run('inactive')['ArticleFilterVisible']);
+			$empty = $run('empty');
+			$this->assertTrue($empty['ArticleFilterVisible']);
+			$this->assertSame([], $empty['ArticleFilters'][0]['groups'][0]['options']);
+		} finally {
+			$_SESSION = $session;
+			unset($run, $C, $db);
+			gc_collect_cycles();
+			(new Filesystem())->remove($tmp);
+		}
+	}
+
 	public function testSearchUsesOnlyCurrentTitleBeforeArticleLimit(): void {
 		$tmp = sys_get_temp_dir() . '/shop_search_' . bin2hex(random_bytes(6));
 		$session = $_SESSION ?? [];
@@ -120,7 +270,7 @@ class FrontendArticleListTest extends TestCase {
 			$this->assertCount(1, $xpath->query('//img[@src="file/main-image_300x300.jpg"]'));
 			$this->assertCount(1, $xpath->query('//img[@src="file/variant-image_100x100.jpg"]'));
 			$this->assertCount(1, $xpath->query('//a[@href="/article?x=1&y=2"]/picture/img[@src="file/main-image_300x300.jpg"]'));
-			$this->assertCount(1, $xpath->query('//a[@href="/variant"]/picture/img[@src="file/variant-image_100x100.jpg"]'));
+			$this->assertCount(1, $xpath->query('//button[@data-variant-preview]/picture/img[@src="file/variant-image_100x100.jpg"]'));
 			$this->assertStringContainsString('bg-body', $footer->getAttribute('class'));
 			$this->assertStringNotContainsString('bg-white', $footer->getAttribute('class'));
 			$this->assertCount(1, $xpath->query('.//span[contains(concat(" ", normalize-space(@class), " "), " text-body ") and contains(., "12")]', $footer));
@@ -143,6 +293,16 @@ class FrontendArticleListTest extends TestCase {
 			$seoXpath = new \DOMXPath($seoDocument);
 			$this->assertCount(0, $seoXpath->query('//form//input[@name="R[Page]" or @name="R[ModuleId]"]'));
 			$this->assertCount(1, $seoXpath->query('//form[@role="search"]//input[@name="R[ArticleSearch]"]'));
+			$data['R']['ArticleFilterVisible'] = true;
+			$data['R']['ArticleFilters'] = [['id' => 'filter', 'title' => '<script>alert(1)</script>', 'type' => 'checkbox', 'groups' => [[
+				'id' => 'group', 'title' => 'group', 'options' => [['value' => '"><script>alert(2)</script>', 'label' => '<img src=x>', 'parts' => [['label' => '<img src=x>', 'i18n' => '']]]],
+			]]]];
+			$smarty->assign('D', $data);
+			$filterHtml = $smarty->fetch(__DIR__ . '/../system/template/frontend__article.list.tpl');
+			$this->assertStringNotContainsString('<script>alert(1)</script>', $filterHtml);
+			$this->assertStringNotContainsString('<script>alert(2)</script>', $filterHtml);
+			$this->assertStringNotContainsString('<img src=x>', $filterHtml);
+			$this->assertStringContainsString('&lt;img src=x&gt;', $filterHtml);
 		} finally {
 			(new Filesystem())->remove($tmp);
 		}

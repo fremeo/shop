@@ -88,10 +88,14 @@ return [
 				'D' => [
 					
 					'PROPERTY' => [
-						'PropertyIds' => ['Type' => 'text'], # IDs der zugeordneten Properties, z.B. "Id1|Id2"
-						#'PropertyId' => ['Type' => 'id', 'ForeignKey' => 1], # ID des zugeordneten Property
+						'PropertyIds' => ['Type' => 'text'], # IDs der zugeordneten Properties, z.B. "Id1|Id2"							'MatchMode' => ['Type' => 'text', 'enum' => ['OR', 'AND']], # Verknuepfung ausgewaehlter Werte innerhalb der Gruppe						#'PropertyId' => ['Type' => 'id', 'ForeignKey' => 1], # ID des zugeordneten Property
 						'Sort' => ['Type' => 'int'], # Sortierreihenfolge
-
+						'D' => [
+							'OPTION' => [
+								'Values' => ['Type' => 'json'],
+								'Sort' => ['Type' => 'int'],
+							],
+						],
 					],
 				]
 			]

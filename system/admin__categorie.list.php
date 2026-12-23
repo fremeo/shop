@@ -33,13 +33,13 @@ if (($D['ACTION'] ?? null) === 'save') {
 		if (array_key_exists('ParentId', $change)) $categories[$id]['ParentId'] = $change['ParentId'];
 	}
 
-	if (!$error && !isset($categories['main'])) $error = 'root';
+	if (!$error && (!isset($categories['main']) || (string)($categories['main']['ParentId'] ?? '') !== '')) $error = 'root';
 	if (!$error) {
 		foreach ($categories as $id => $category) {
-			if (isset($deleted[$id]) || (string)$id === 'main') continue;
+			if (isset($deleted[$id])) continue;
 			$seen = [];
 			$current = (string)$id;
-			while ($current !== 'main') {
+			while ($current !== '') {
 				if (isset($seen[$current]) || isset($deleted[$current]) || !isset($categories[$current])) {
 					$error = 'hierarchy';
 					break 2;
@@ -95,7 +95,7 @@ foreach ($D['ARTICLE']['D'] ?? [] as $id => $article) {
 }
 
 if (isset($R['CategoryDraftId']) && is_string($R['CategoryDraftId'])
-	&& preg_match('/^[0-9]{1,10}$/D', $R['CategoryDraftId'])
+	&& preg_match('/^[A-Za-z0-9_-]+$/D', $R['CategoryDraftId'])
 	&& !isset($D['PRODUCT_TYPE']['D'][$R['CategoryDraftId']])) {
 	$R['CategoryNewId'] = $R['CategoryDraftId'];
 }

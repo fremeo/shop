@@ -38,6 +38,45 @@
 	</div>*}
 
 
+	<div class="row g-4">
+		{if $D.R.ArticleFilterVisible|default:false}
+		<aside class="col-12 col-lg-3" aria-label="{i18n key='article_filter_title'}" id="articleFilters">
+			<div class="d-flex align-items-center border-bottom pb-3 mb-3">
+				<strong>{i18n key="article_filter_title"}</strong>
+				<span class="badge text-bg-secondary ms-2" data-filter-count>0</span>
+				<button type="button" class="btn btn-link text-body ms-auto p-0" data-filter-reset title="{i18n key='article_filter_reset'}" aria-label="{i18n key='article_filter_reset'}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+			</div>
+			{foreach $D.R.ArticleFilters|default:[] as $filter}
+				<details open class="border-bottom pb-3 mb-3" data-filter-group data-filter-id="{$filter.id|escape}">
+					<summary class="fw-semibold mb-2 d-flex align-items-center">
+						<span class="me-auto">{$filter.title|escape}</span>
+						{foreach $filter.groups as $group}
+							<button type="button" class="badge {if $group.match_mode == 'AND'}text-bg-warning{else}text-bg-success{/if} border-0 ms-auto flex-shrink-0" data-filter-mode="{$group.match_mode|escape}" data-filter-group-id="{$group.id|escape}" aria-label="{i18n key='navigation_filter_match_mode'}: {$group.match_mode|escape}" title="{i18n key='navigation_filter_match_mode'}">
+								{if $group.match_mode == 'AND'}AND{else}OR{/if}
+							</button>
+						{/foreach}
+					</summary>
+					{foreach $filter.groups as $group}
+						{if count($filter.groups) > 1}<div class="small text-body-secondary mt-2">{$group.title|escape}</div>{/if}
+						{if $filter.type == 'dropdown'}
+							<select class="form-select form-select-sm" data-filter-option data-filter-group-id="{$group.id|escape}" aria-label="{$filter.title|escape}: {$group.title|escape}">
+								<option value="">{i18n key="article_filter_all"}</option>
+								{foreach $group.options as $option}<option value="{$option.value|escape}"{if $option.selected|default:false} selected{/if}>{foreach $option.parts as $part}{if !$part@first} {/if}{if $part.i18n == 'yes'}{i18n key='navigation_filter_yes'}{elseif $part.i18n == 'no'}{i18n key='navigation_filter_no'}{else}{$part.label|escape}{/if}{/foreach}</option>{/foreach}
+							</select>
+						{else}
+							{foreach $group.options as $option}
+								<label class="d-flex align-items-center gap-2 mb-1">
+									<input type="{if $filter.type == 'radio'}radio{else}checkbox{/if}"{if $filter.type == 'radio'} name="filter-{$filter.id|escape}-{$group.id|escape}"{/if} value="{$option.value|escape}" data-filter-option data-filter-group-id="{$group.id|escape}"{if $option.selected|default:false} checked{/if}>
+									<span>{foreach $option.parts as $part}{if !$part@first} {/if}{if $part.i18n == 'yes'}{i18n key='navigation_filter_yes'}{elseif $part.i18n == 'no'}{i18n key='navigation_filter_no'}{else}{$part.label|escape}{/if}{/foreach}</span>
+								</label>
+							{/foreach}
+						{/if}
+					{/foreach}
+				</details>
+			{/foreach}
+		</aside>
+		{/if}
+		<div class="col-12 {if $D.R.ArticleFilterVisible|default:false}col-lg-9{/if}">
 	<div class="d-lg-flex justify-content-between align-items-center">
 		<div class="mb-3 mb-lg-0">
 			<p class="mb-0">
@@ -90,15 +129,22 @@
 		<div class="col p-2">
 			<div class="card h-100">
 				<div class="card-body text-center">
+					{$cardVariantId = $D.R.ArticleFilterVariantSelected[$kART]|default:''}
+					{$cardImageId = $D.R.ArticleListImages[$kART][0]|default:''}
+					{$cardUrl = $D.R.ArticleListUrls[$kART]|default:''}
+					{if $cardVariantId}
+						{$cardImageId = $D.R.ArticleListImages[$cardVariantId][0]|default:$cardImageId}
+						{$cardUrl = $D.R.ArticleListUrls[$cardVariantId]|default:$cardUrl}
+					{/if}
 					{if $D.R.ArticlePrices[$kART].sale|default:false}<div class="position-absolute top-1 start-1">
 						<span class="badge bg-danger">{i18n key="article_list_sale_badge"}</span>
 					</div>{/if}
-					<a href="{$D.R.ArticleListUrls[$kART]|escape}">
-						{if $D.R.ArticleListImages[$kART][0]|default:''}
-							<picture> 
-								<source srcset="file/{$D.R.ArticleListImages[$kART][0]|escape}_300x300.avif" type="image/avif"/>
-								<source srcset="file/{$D.R.ArticleListImages[$kART][0]|escape}_300x300.webp" type="image/webp"/>
-								<img src="file/{$D.R.ArticleListImages[$kART][0]|escape}_300x300.jpg" style="width:100%;image-rendering: pixelated;" alt="{$articleTitle|escape}"/>
+					<a href="{$cardUrl|escape}" data-card-main-link>
+						{if $cardImageId}
+							<picture data-card-picture>
+								<source srcset="file/{$cardImageId|escape}_300x300.avif" type="image/avif"/>
+								<source srcset="file/{$cardImageId|escape}_300x300.webp" type="image/webp"/>
+								<img src="file/{$cardImageId|escape}_300x300.jpg" style="width:100%;image-rendering: pixelated;" alt="{$articleTitle|escape}"/>
 							</picture>
 						{/if}
 					</a>
@@ -115,13 +161,13 @@
 								{/if}
 							{/foreach}
 							{if $D.R.ArticleListImages[$kVART][0]|default:''}
-							<a href="{$D.R.ArticleListUrls[$kVART]|escape}" title="{$VTitle|escape}">
-								<picture> 
+							<button type="button" class="btn btn-link p-0 border{if $D.R.ArticleFilterVariantMatches[$kART][$kVART]|default:false} border-warning border-2{/if}{if $cardVariantId == $kVART} border-primary border-3{/if}" data-variant-preview data-image-id="{$D.R.ArticleListImages[$kVART][0]|default:''|escape}" data-detail-url="{$D.R.ArticleListUrls[$kVART]|escape}" title="{$VTitle|escape}" aria-label="{$VTitle|escape}">
+								<picture>
 									<source srcset="file/{$D.R.ArticleListImages[$kVART][0]|escape}_100x100.avif" type="image/avif"/>
 									<source srcset="file/{$D.R.ArticleListImages[$kVART][0]|escape}_100x100.webp" type="image/webp"/>
 									<img src="file/{$D.R.ArticleListImages[$kVART][0]|escape}_100x100.jpg" class="img-thumbnail" style="width:50px;" alt="{$VART.ATTRIBUTE.D['Title'].LANGUAGE.D['DE'].Value|default:''|escape} - {$VTitle|escape}"/>
 								</picture>
-							</a>
+							</button>
 							{/if}
 							{/strip}
 						{/foreach}
@@ -184,4 +230,84 @@
 			*}
 		</div>
 	</div>
+		</div>
+	</div>
+	{if $D.R.ArticleFilterVisible|default:false}
+	<script>
+	{literal}
+	(() => {
+		const filters = document.getElementById('articleFilters');
+		const updateCount = () => {
+			filters.querySelector('[data-filter-count]').textContent = Array.from(filters.querySelectorAll('[data-filter-group]')).filter(group =>
+				Array.from(group.querySelectorAll('[data-filter-option]')).some(input => input.tagName === 'SELECT' ? input.value !== '' : input.checked)).length;
+		};
+		const apply = () => {
+			const segments = [];
+			filters.querySelectorAll('[data-filter-group]').forEach(group => {
+					const badge = group.querySelector('[data-filter-mode]');
+					const mode = badge?.dataset.filterMode === 'AND' ? 'a' : 'o';
+				const values = [];
+				group.querySelectorAll('[data-filter-option]').forEach(input => {
+					if (input.tagName === 'SELECT') {
+						if (input.value) values.push(input.value);
+					} else if (input.checked) values.push(input.value);
+				});
+				if (!values.length) return;
+					const groupId = badge?.dataset.filterGroupId || '';
+				if (groupId) segments.push(groupId + (mode === 'a' ? '.a~' : '.o~') + values.map(value => encodeURIComponent(value).replace(/~/g, '%7E').replace(/%2F/gi, '%252F').replace(/__/g, '%5F%5F')).join('~'));
+			});
+			const url = new URL(window.location.href);
+			if (segments.length) {
+				const filterValue = segments.join('__');
+				if (filterValue.length > 8192) return;
+				url.searchParams.set('R[Filter]', filterValue);
+			} else url.searchParams.delete('R[Filter]');
+			window.location.assign(url.href);
+		};			filters.querySelectorAll('[data-filter-mode]').forEach(badge => {
+				badge.addEventListener('click', event => {
+					event.preventDefault();
+					event.stopPropagation();
+					badge.dataset.filterMode = badge.dataset.filterMode === 'AND' ? 'OR' : 'AND';
+					badge.textContent = badge.dataset.filterMode;
+					badge.classList.toggle('text-bg-warning', badge.dataset.filterMode === 'AND');
+					badge.classList.toggle('text-bg-success', badge.dataset.filterMode === 'OR');
+					const group = badge.closest('[data-filter-group]');
+					const hasValue = Array.from(group.querySelectorAll('[data-filter-option]')).some(input =>
+						input.tagName === 'SELECT' ? input.value !== '' : input.checked);
+					if (hasValue) apply();
+				});
+			});		filters.addEventListener('change', apply);
+		updateCount();
+		filters.querySelector('[data-filter-reset]').addEventListener('click', () => {
+			const url = new URL(window.location.href);
+			url.searchParams.delete('R[Filter]');
+			window.location.assign(url.href);
+		});
+	})();
+	{/literal}
+	</script>
+	{/if}
+	<script>
+	{literal}
+	(() => {
+		document.querySelectorAll('[data-card-main-link]').forEach(link => {
+			const card = link.closest('.card');
+			const picture = card.querySelector('[data-card-picture]');
+			const buttons = card.querySelectorAll('[data-variant-preview]');
+			buttons.forEach(button => button.addEventListener('click', () => {
+				const imageId = button.dataset.imageId;
+				if (!imageId) return;
+				link.href = button.dataset.detailUrl;
+				picture.querySelectorAll('source').forEach(source => {
+					if (source.type === 'image/avif') source.srcset = 'file/' + imageId + '_300x300.avif';
+					if (source.type === 'image/webp') source.srcset = 'file/' + imageId + '_300x300.webp';
+				});
+				picture.querySelector('img').src = 'file/' + imageId + '_300x300.jpg';
+				buttons.forEach(item => item.classList.remove('border-primary', 'border-3'));
+				button.classList.add('border-primary', 'border-3');
+			}));
+		});
+	})();
+	{/literal}
+	</script>
 {/block}

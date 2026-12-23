@@ -106,6 +106,17 @@ class AdminCategoryTest extends TestCase {
 		$this->assertSame('sedan', $D['ARTICLE']['D']['a']['ProductTypeId']);
 	}
 
+	public function testAdditionalRootCategoryAndItsChildrenAreAllowed(): void {
+		$this->save([
+			'base_items' => ['Active' => '1', 'ParentId' => '', 'LANGUAGE' => ['D' => ['DE' => ['Title' => 'Grundartikel']]]],
+			'base_item_child' => ['Active' => '1', 'ParentId' => 'base_items'],
+		]);
+		$D = $this->load();
+		$this->assertSame('', (string)($D['PRODUCT_TYPE']['D']['base_items']['ParentId'] ?? ''));
+		$this->assertSame('Grundartikel', $D['PRODUCT_TYPE']['D']['base_items']['LANGUAGE']['D']['DE']['Title']);
+		$this->assertSame('base_items', $D['PRODUCT_TYPE']['D']['base_item_child']['ParentId']);
+	}
+
 	public function testRootCannotBeDeletedMovedOrDeactivated(): void {
 		foreach (['__DELETE__', null, ['Active' => -2], ['Active' => '0'], ['Active' => ''], ['ParentId' => 'cars']] as $change) {
 			$this->save(['main' => $change], 'root');
@@ -118,7 +129,6 @@ class AdminCategoryTest extends TestCase {
 			['cars' => ['ParentId' => 'missing']],
 			['cars' => ['ParentId' => 'cars']],
 			['cars' => ['ParentId' => 'sedan']],
-			['123' => ['Active' => '1']],
 		] as $change) {
 			$this->save($change, 'hierarchy');
 		}
@@ -328,6 +338,7 @@ class AdminCategoryTest extends TestCase {
 		$this->assertStringContainsString('form="categoryForm"', $html);
 		$this->assertContains('D[ACTION]', $_SESSION['Security']['Map']);
 		$this->assertStringContainsString('id="categoryNewFields"', $html);
+		$this->assertStringContainsString('id="categoryId"', $html);
 		$pageTemplate = 'extends:' . __DIR__ . '/../../core/system/template/index__index.tpl|'
 			. __DIR__ . '/../../core/system/template/index__admin.tpl|'
 			. dirname(__DIR__) . '/system/template/admin__categorie.list.tpl|'
@@ -403,8 +414,15 @@ class AdminCategoryTest extends TestCase {
 		$this->assertSame('1', $resolved['PRODUCT_TYPE']['D']['123456']['ATTRIBUTE']['D']['doors']['PROPERTY']['D']['count']['Required']);
 	}
 
-	public function testDraftIdMustBeNumericAndNotInUse(): void {
-		foreach (['main', 'cars', '../file', '12345678901'] as $id) {
+	public function testDraftIdAcceptsExplicitCategoryIdAndRejectsInvalidOrExistingIds(): void {
+		$C = $this->C;
+		$D = [];
+		$R = ['CategoryDraftId' => 'base_items'];
+		$F = [];
+		include __DIR__ . '/../system/admin__categorie.list.php';
+		$this->assertSame('base_items', $R['CategoryNewId']);
+
+		foreach (['main', 'cars', '../file', 'a b'] as $id) {
 			$C = $this->C;
 			$D = [];
 			$R = ['CategoryDraftId' => $id];
@@ -412,5 +430,14 @@ class AdminCategoryTest extends TestCase {
 			include __DIR__ . '/../system/admin__categorie.list.php';
 			$this->assertArrayNotHasKey('CategoryNewId', $R);
 		}
+	}
+
+	public function testDraftIdAlreadyInUseIsRejected(): void {
+		$C = $this->C;
+		$D = [];
+		$R = ['CategoryDraftId' => 'cars'];
+		$F = [];
+		include __DIR__ . '/../system/admin__categorie.list.php';
+		$this->assertArrayNotHasKey('CategoryNewId', $R);
 	}
 }
